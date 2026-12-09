@@ -562,8 +562,6 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
         actions={
           <>
             <BGButton href="/training/programs" variant="secondary">Schede</BGButton>
-            {!isNew && program.program_id && !dirty ? <BGButton href={`/training/programs/${program.program_id}/print`} variant="secondary">PDF per il cliente</BGButton> : null}
-            <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
           </>
         }
       />
@@ -593,14 +591,14 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
                   ))}
                 </div>
               </Field>
-              <Field label="Obiettivo" className={styles.span4}>
+              <Field label="Obiettivo" className={styles.span6}>
                 <BGInput value={program.goal} onChange={(e) => change((current) => ({ ...current, goal: e.target.value }))} maxLength={LIMITS.maxGoal} placeholder="Es. Ipertrofia" />
               </Field>
-              <Field label="Istruttore" className={styles.span4}>
+              <Field label="Istruttore" className={styles.span6}>
                 <BGInput value={program.coach_name} onChange={(e) => change((current) => ({ ...current, coach_name: e.target.value }))} maxLength={80} />
               </Field>
-              <Field label="Periodo" className={styles.span4} error={showIssues ? datesIssue?.message : undefined}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <Field label="Periodo" className={styles.span12} error={showIssues ? datesIssue?.message : undefined}>
+                <div className={styles.dateRange}>
                   <BGInput type="date" value={program.starts_at} onChange={(e) => change((current) => ({ ...current, starts_at: e.target.value }))} aria-label="Inizio" />
                   <BGInput type="date" value={program.ends_at} onChange={(e) => change((current) => ({ ...current, ends_at: e.target.value }))} aria-label="Fine" />
                 </div>
