@@ -6,10 +6,11 @@ import { TEMP_PASSWORD_LENGTH, createStaffLogin, generateTemporaryPassword } fro
 import { validateNewPassword } from "../app/lib/auth/passwordPolicy.ts";
 
 function setup({ staff, logins = [] } = {}) {
-  const calls = { inserted: [], audited: [], hashed: [] };
+  const calls = { inserted: [], updated: [], audited: [], hashed: [] };
   const store = {
     getStaff: async (id) => (staff && staff.id === id ? staff : null),
-    loginExists: async (email) => logins.includes(email),
+    findLogin: async (email) => (logins.includes(email) ? { id: "old-id" } : null),
+    updateLogin: async (input) => { calls.updated.push(input); },
     insertLogin: async (input) => { calls.inserted.push(input); return { id: "new-login-id" }; },
     audit: async (input) => { calls.audited.push(input); },
   };
@@ -45,7 +46,7 @@ test("un amministratore crea l'accesso: ruolo dallo staff, email normalizzata, h
   assert.match(calls.inserted[0].passwordHash, /^hash\(/);
   assert.equal(calls.audited.length, 1);
   assert.equal(JSON.stringify(calls.audited).includes(result.temporaryPassword), false, "la password non va nell'audit");
-  assert.deepEqual(calls.audited[0], { entityId: "new-login-id", actorEmail: "admin@bodygate.it", targetEmail: "albert.torrente00@gmail.com", role: "trainer" });
+  assert.deepEqual(calls.audited[0], { action: "login_created", entityId: "new-login-id", actorEmail: "admin@bodygate.it", targetEmail: "albert.torrente00@gmail.com", role: "trainer" });
 });
 
 test("chi non e' amministratore non puo' creare accessi, nemmeno per un ruolo basso", async () => {
@@ -56,14 +57,20 @@ test("chi non e' amministratore non puo' creare accessi, nemmeno per un ruolo ba
   assert.equal(calls.hashed.length, 0);
 });
 
-test("non si sovrascrive un accesso esistente, ne' si crea per staff inesistente, disattivato o senza ruolo", async () => {
-  let ctx = setup({ staff: ALBERTO, logins: ["albert.torrente00@gmail.com"] });
-  let result = await createStaffLogin(ctx.deps, { staffUserId: "s1", actor: ADMIN });
-  assert.deepEqual([result.ok, result.status], [false, 409]);
-  assert.equal(ctx.calls.inserted.length, 0);
+test("accesso gia' esistente: la password viene reimpostata, nessun duplicato, audit password_reset", async () => {
+  const { deps, calls } = setup({ staff: ALBERTO, logins: ["albert.torrente00@gmail.com"] });
+  const result = await createStaffLogin(deps, { staffUserId: "s1", actor: ADMIN });
+  assert.equal(result.ok, true);
+  assert.equal(result.created, false);
+  assert.equal(calls.inserted.length, 0);
+  assert.deepEqual(calls.updated, [{ id: "old-id", passwordHash: `hash(${TEMP_PASSWORD_LENGTH})`, role: "trainer" }]);
+  assert.equal(calls.audited[0].action, "password_reset");
+  assert.equal(JSON.stringify(calls.audited).includes(result.temporaryPassword), false);
+});
 
-  ctx = setup({ staff: ALBERTO });
-  result = await createStaffLogin(ctx.deps, { staffUserId: "altro", actor: ADMIN });
+test("niente accesso per staff inesistente, disattivato o senza ruolo", async () => {
+  let ctx = setup({ staff: ALBERTO });
+  let result = await createStaffLogin(ctx.deps, { staffUserId: "altro", actor: ADMIN });
   assert.deepEqual([result.ok, result.status], [false, 404]);
 
   ctx = setup({ staff: { ...ALBERTO, is_active: false } });

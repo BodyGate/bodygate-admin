@@ -28,22 +28,26 @@ function getStore(): LoginStore {
       const role = Array.isArray(record.staff_roles) ? record.staff_roles[0] : record.staff_roles;
       return { id: record.id, email: record.email, full_name: record.full_name, is_active: record.is_active, role_key: role?.role_key ?? null };
     },
-    async loginExists(email) {
+    async findLogin(email) {
       const { data, error } = await supabase.from("app_users").select("id").ilike("email", email).limit(1);
       if (error) throw new Error("Controllo accessi esistenti non riuscito.");
-      return (data?.length ?? 0) > 0;
+      return data && data.length > 0 ? { id: data[0].id as string } : null;
+    },
+    async updateLogin({ id, passwordHash, role }) {
+      const { error } = await supabase.from("app_users").update({ password: passwordHash, role, active: true }).eq("id", id);
+      if (error) throw new Error("Aggiornamento accesso non riuscito.");
     },
     async insertLogin({ email, passwordHash, role }) {
       const { data, error } = await supabase.from("app_users").insert({ email, password: passwordHash, role, active: true }).select("id").single();
       if (error || !data) throw new Error("Creazione accesso non riuscita.");
       return { id: data.id as string };
     },
-    async audit({ entityId, actorEmail, targetEmail, role }) {
+    async audit({ entityId, action, actorEmail, targetEmail, role }) {
       // Mai la password: solo chi ha creato l'accesso, per chi e con quale ruolo.
       const { error } = await supabase.from("audit_logs").insert({
         entity_type: "app_user",
         entity_id: entityId,
-        action: "login_created",
+        action,
         new_value: { email: targetEmail, role },
         user_email: actorEmail,
       });
@@ -67,7 +71,7 @@ async function handlePOST(req: Request) {
 
     if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: result.status, headers: noStore });
     return NextResponse.json(
-      { ok: true, email: result.email, full_name: result.fullName, role: result.role, temporary_password: result.temporaryPassword },
+      { ok: true, created: result.created, email: result.email, full_name: result.fullName, role: result.role, temporary_password: result.temporaryPassword },
       { headers: noStore },
     );
   } catch (error) {

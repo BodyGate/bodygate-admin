@@ -48,7 +48,7 @@ export default function StaffManagerClient() {
   );
 
   async function createLogin(user: { id: string; full_name: string; email: string }) {
-    if (!window.confirm(`Creare l'accesso per ${user.full_name}? Verra' generata una password temporanea da consegnare a lui/lei.`)) return;
+    if (!window.confirm(`Generare una password temporanea per ${user.full_name}? Se ha gia' un accesso, la vecchia password smette di funzionare.`)) return;
     setCreatingLoginId(user.id);
     setLoginError(null);
     setNewLogin(null);
@@ -325,7 +325,7 @@ export default function StaffManagerClient() {
 
           {newLogin ? (
             <div style={styles.fallbackBox} role="status">
-              <strong style={styles.fallbackTitle}>Accesso creato per {newLogin.fullName}</strong>
+              <strong style={styles.fallbackTitle}>Password temporanea per {newLogin.fullName}</strong>
               <p style={styles.fallbackText}>
                 Email: <code>{newLogin.email}</code> · Password temporanea: <code>{newLogin.password}</code>
               </p>
@@ -414,7 +414,7 @@ export default function StaffManagerClient() {
                             disabled={creatingLoginId === user.id}
                             onClick={() => void createLogin(user)}
                           >
-                            {creatingLoginId === user.id ? "Creazione..." : "Crea accesso"}
+                            {creatingLoginId === user.id ? "Attendi..." : "Accesso / password"}
                           </button>
 
                           <button
