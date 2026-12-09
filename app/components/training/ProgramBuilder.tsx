@@ -9,11 +9,6 @@ import {
   BGEmptyState,
   BGInput,
   BGPageHeader,
-  BGPickerAnchor,
-  BGPickerMenu,
-  BGPickerNote,
-  BGPickerOption,
-  BGPickerSelected,
   BGSection,
   BGSelect,
   BGStatusBadge,
@@ -48,6 +43,7 @@ import {
   type CatalogExercise,
   type ValidationIssue,
 } from "../../lib/training/programModel";
+import CustomerField from "./CustomerField";
 import DraftGeneratorPanel from "./DraftGeneratorPanel";
 import ExerciseThumb from "./ExerciseThumb";
 import ProgramAnalysis from "./ProgramAnalysis";
@@ -60,11 +56,11 @@ type Props = {
   /** Cliente da preselezionare (arriva dalla pagina Atleti). */
   customerId?: string;
   customerName?: string;
+  /** Cliente PT (non iscritto) da preselezionare. */
+  ptClientId?: string;
   /** Id di una scheda da usare come modello: viene copiata senza cliente. */
   fromId?: string;
 };
-
-type CustomerOption = { id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null };
 
 const RENDER_LIMIT = 60;
 
@@ -84,72 +80,6 @@ function Field({ label, hint, error, className = "", children }: { label: string
       {children}
       {error ? <span className={styles.fieldError}>{error}</span> : hint ? <span className={styles.fieldHint}>{hint}</span> : null}
     </div>
-  );
-}
-
-function CustomerField({ value, onChange, invalid }: { value: { id: string; name: string } | null; onChange: (customer: { id: string; name: string } | null) => void; invalid: boolean }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<CustomerOption[]>([]);
-  const [searching, setSearching] = useState(false);
-
-  useEffect(() => {
-    const text = query.trim();
-    if (text.length < 2) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setSearching(true);
-      try {
-        const result = await api<{ customers: CustomerOption[] }>(`/api/training?customers=${encodeURIComponent(text)}`);
-        if (!cancelled) setResults(result.ok ? result.customers : []);
-      } catch {
-        if (!cancelled) setResults([]);
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
-
-  if (value) {
-    return <BGPickerSelected label={value.name} onClear={() => { onChange(null); setQuery(""); setResults([]); }} />;
-  }
-
-  const showMenu = query.trim().length >= 2;
-  return (
-    <BGPickerAnchor>
-      <BGInput
-        value={query}
-        className={invalid ? styles.invalid : ""}
-        onChange={(event) => { setQuery(event.target.value); if (event.target.value.trim().length < 2) setResults([]); }}
-        placeholder="Cerca per nome, telefono o email…"
-        aria-label="Cerca cliente"
-        autoComplete="off"
-      />
-      {showMenu && (
-        <BGPickerMenu>
-          {searching ? (
-            <BGPickerNote>Ricerca in corso…</BGPickerNote>
-          ) : results.length === 0 ? (
-            <BGPickerNote>Nessun cliente attivo trovato.</BGPickerNote>
-          ) : (
-            results.map((customer) => {
-              const name = `${customer.first_name ?? ""} ${customer.last_name ?? ""}`.trim() || "Cliente senza nome";
-              return (
-                <BGPickerOption
-                  key={customer.id}
-                  title={name}
-                  meta={customer.phone || customer.email}
-                  onSelect={() => { onChange({ id: customer.id, name }); setResults([]); setQuery(""); }}
-                />
-              );
-            })
-          )}
-        </BGPickerMenu>
-      )}
-    </BGPickerAnchor>
   );
 }
 
@@ -422,7 +352,7 @@ function Catalog({
   );
 }
 
-export default function ProgramBuilder({ programId, customerId, customerName, fromId }: Props) {
+export default function ProgramBuilder({ programId, customerId, customerName, ptClientId, fromId }: Props) {
   const router = useRouter();
   const isNew = programId === "new";
   const [program, setProgram] = useState<BuilderProgram | null>(null);
@@ -450,16 +380,17 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
     if (programResult) {
       next = programResult.program;
     } else if (templateResult) {
-      next = { ...templateResult.program, program_id: "", customer_id: "", customer_name: "", title: `${templateResult.program.title} (copia)`.slice(0, LIMITS.maxTitle), starts_at: "", ends_at: "" };
+      next = { ...templateResult.program, program_id: "", customer_id: "", pt_client_id: "", customer_name: "", title: `${templateResult.program.title} (copia)`.slice(0, LIMITS.maxTitle), starts_at: "", ends_at: "" };
     } else {
       next = emptyProgram();
     }
     if (isNew) {
-      if (customerId) { next.customer_id = customerId; next.customer_name = customerName || ""; }
+      if (customerId) { next.customer_id = customerId; next.pt_client_id = ""; next.customer_name = customerName || ""; }
+      else if (ptClientId) { next.pt_client_id = ptClientId; next.customer_id = ""; next.customer_name = customerName || ""; }
       if (!next.coach_name) next.coach_name = catalogResult.staff_name || "";
     }
     return { catalog: catalogResult.exercises, program: next };
-  }, [isNew, programId, customerId, customerName, fromId]);
+  }, [isNew, programId, customerId, customerName, ptClientId, fromId]);
 
   const applyInitial = useCallback((result: { catalog: CatalogExercise[]; program: BuilderProgram }) => {
     setLoadError(null);
@@ -578,8 +509,13 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
             <div className={styles.formGrid}>
               <Field label="Cliente" className={styles.span6} error={showIssues ? customerIssue?.message : undefined}>
                 <CustomerField
-                  value={program.customer_id ? { id: program.customer_id, name: program.customer_name || "Cliente selezionato" } : null}
-                  onChange={(customer) => change((current) => ({ ...current, customer_id: customer?.id ?? "", customer_name: customer?.name ?? "" }))}
+                  value={program.customer_id || program.pt_client_id ? { id: program.customer_id || program.pt_client_id, name: program.customer_name || "Cliente selezionato", kind: program.pt_client_id ? "pt" : "member" } : null}
+                  onChange={(client) => change((current) => ({
+                    ...current,
+                    customer_id: client?.kind === "member" ? client.id : "",
+                    pt_client_id: client?.kind === "pt" ? client.id : "",
+                    customer_name: client?.name ?? "",
+                  }))}
                   invalid={showIssues && Boolean(customerIssue)}
                 />
               </Field>

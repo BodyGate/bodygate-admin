@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@supabase/supabase-js";
 
-import { fromServerProgram, type ServerProgram } from "../../lib/training/programModel";
+import { PROGRAM_SELECT, fromServerProgram, type ServerProgram } from "../../lib/training/programModel";
 import { formatDate, levelLabel, parseNotes, restLabel } from "../../lib/training/sheetFormat";
 import { hashShareToken, isShareLinkUsable, isWellFormedToken } from "../../lib/training/shareLink";
 
@@ -13,10 +13,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
-
-const PROGRAM_SELECT =
-  "id, customer_id, title, description, coach_name, goal, level, starts_at, ends_at, customers(first_name,last_name), " +
-  "training_program_days(day_name, sort_order, training_day_exercises(exercise_id, sort_order, sets, reps, rir, rest_seconds, target_load, notes, exercise_kind, superset_with_next, exercises(name, muscle_group, thumbnail_url, video_url)))";
 
 function Unavailable() {
   return (

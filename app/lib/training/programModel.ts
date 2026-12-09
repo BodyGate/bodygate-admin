@@ -58,7 +58,9 @@ export type BuilderDay = {
 
 export type BuilderProgram = {
   program_id: string;
+  /** La scheda e' di un iscritto (customer_id) oppure di un cliente PT non iscritto (pt_client_id): mai entrambi. */
   customer_id: string;
+  pt_client_id: string;
   customer_name: string;
   title: string;
   goal: string;
@@ -153,6 +155,7 @@ export function emptyProgram(): BuilderProgram {
   return {
     program_id: "",
     customer_id: "",
+    pt_client_id: "",
     customer_name: "",
     title: "",
     goal: "",
@@ -278,7 +281,8 @@ export function validateProgram(program: BuilderProgram): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
 
-  if (!isUuid(program.customer_id)) add("customer", "Scegli il cliente a cui assegnare la scheda.");
+  if (program.customer_id && program.pt_client_id) add("customer", "La scheda puo' essere di un solo cliente.");
+  else if (!isUuid(program.customer_id) && !isUuid(program.pt_client_id)) add("customer", "Scegli il cliente a cui assegnare la scheda.");
   const title = program.title.trim();
   if (!title) add("title", "Inserisci il titolo della scheda.");
   else if (title.length > LIMITS.maxTitle) add("title", `Il titolo può avere al massimo ${LIMITS.maxTitle} caratteri.`);
@@ -331,6 +335,7 @@ export function validateProgram(program: BuilderProgram): ValidationIssue[] {
 export type SavePayload = {
   program_id?: string;
   customer_id: string;
+  pt_client_id: string;
   title: string;
   goal: string;
   level: string;
@@ -359,6 +364,7 @@ export function toPayload(program: BuilderProgram): SavePayload {
   return {
     ...(program.program_id ? { program_id: program.program_id } : {}),
     customer_id: program.customer_id,
+    pt_client_id: program.pt_client_id,
     title: program.title.trim(),
     goal: program.goal.trim(),
     level: program.level,
@@ -400,6 +406,7 @@ type ServerExercise = {
 export type ServerProgram = {
   id: string;
   customer_id: string | null;
+  pt_client_id?: string | null;
   title: string;
   description: string | null;
   coach_name: string | null;
@@ -408,6 +415,7 @@ export type ServerProgram = {
   starts_at: string | null;
   ends_at: string | null;
   customers?: { first_name?: string | null; last_name?: string | null } | null;
+  pt_clients?: { first_name?: string | null; last_name?: string | null } | null;
   training_program_days?: {
     day_name: string | null;
     sort_order: number | null;
@@ -418,7 +426,8 @@ export type ServerProgram = {
 const bySort = <T extends { sort_order: number | null }>(a: T, b: T) => (a.sort_order ?? 0) - (b.sort_order ?? 0);
 
 export function fromServerProgram(row: ServerProgram): BuilderProgram {
-  const customerName = `${row.customers?.first_name ?? ""} ${row.customers?.last_name ?? ""}`.trim();
+  const person = row.customers ?? row.pt_clients;
+  const customerName = `${person?.first_name ?? ""} ${person?.last_name ?? ""}`.trim();
   const level = LEVELS.find((item) => item.value === row.level)?.value ?? "";
   const days = [...(row.training_program_days ?? [])].sort(bySort).map((day, dayIndex) => ({
     key: newKey("d"),
@@ -444,6 +453,7 @@ export function fromServerProgram(row: ServerProgram): BuilderProgram {
   return {
     program_id: row.id,
     customer_id: row.customer_id ?? "",
+    pt_client_id: row.pt_client_id ?? "",
     customer_name: customerName,
     title: row.title,
     goal: row.goal ?? "",
@@ -488,4 +498,30 @@ export function filterCatalog(catalog: CatalogExercise[], query: string, muscleF
     const haystack = normalize(`${exercise.name} ${formatMuscles(exercise.muscle_group, 10)} ${formatEquipment(exercise.equipment, 10)}`);
     return words.every((word) => haystack.includes(word));
   });
+}
+
+/** Colonne lette per una scheda completa (builder, PDF e pagina del cliente). */
+export const PROGRAM_SELECT =
+  "id, customer_id, pt_client_id, title, description, coach_name, goal, level, starts_at, ends_at, customers(first_name,last_name), pt_clients(first_name,last_name), " +
+  "training_program_days(day_name, sort_order, training_day_exercises(exercise_id, sort_order, sets, reps, rir, rest_seconds, target_load, notes, exercise_kind, superset_with_next, exercises(name, muscle_group, thumbnail_url, video_url)))";
+
+// ---- Clienti PT (non iscritti in palestra) ---------------------------------
+
+export type PtClientInput = { first_name: string; last_name: string; phone: string; email: string };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Controlla e pulisce i dati di un nuovo cliente PT. Servono solo il nome e, se presenti, telefono o email validi. */
+export function checkPtClient(input: Partial<PtClientInput>): { ok: true; value: PtClientInput } | { ok: false; error: string } {
+  const clean = (value: unknown, max: number) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "");
+  const value: PtClientInput = {
+    first_name: clean(input.first_name, 60),
+    last_name: clean(input.last_name, 60),
+    phone: clean(input.phone, 30),
+    email: clean(input.email, 120).toLowerCase(),
+  };
+  if (!value.first_name) return { ok: false, error: "Scrivi almeno il nome del cliente." };
+  if (value.phone && !/^[0-9+()\-.\s]{6,30}$/.test(value.phone)) return { ok: false, error: "Il telefono contiene caratteri non validi." };
+  if (value.email && !EMAIL_RE.test(value.email)) return { ok: false, error: "L'email non sembra valida." };
+  return { ok: true, value };
 }

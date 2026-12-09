@@ -661,3 +661,42 @@
   font-weight: 600;
   color: #b42318;
 }
+
+.ptForm {
+  display: grid;
+  gap: 12px;
+}
+.ptFormHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ptFormGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ptFormField {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ptFormField input {
+  width: 100%;
+}
+.pickerBadge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+@media (max-width: 560px) {
+  .ptFormGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.linkBox {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 12px;
+}
