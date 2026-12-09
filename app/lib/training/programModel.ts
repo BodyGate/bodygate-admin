@@ -37,6 +37,9 @@ export type BuilderExercise = {
   exercise_id: string;
   name: string;
   muscle: string;
+  /** Immagine e video dell'esercizio, per mostrarli nella scheda e nel PDF (non vengono salvati con la scheda). */
+  thumbnail_url?: string | null;
+  video_url?: string | null;
   kind: ExerciseKind | "";
   sets: string;
   reps: string;
@@ -133,6 +136,8 @@ export function emptyExercise(exercise: CatalogExercise): BuilderExercise {
     exercise_id: exercise.id,
     name: exercise.name,
     muscle: formatMuscles(exercise.muscle_group),
+    thumbnail_url: exercise.thumbnail_url ?? null,
+    video_url: exercise.video_url ?? null,
     kind: "",
     sets: "3",
     reps: "10",
@@ -242,7 +247,7 @@ export function replaceExercise(program: BuilderProgram, dayKey: string, exercis
             ...day,
             exercises: day.exercises.map((e) =>
               e.key === exerciseKey
-                ? { ...e, exercise_id: exercise.id, name: exercise.name, muscle: formatMuscles(exercise.muscle_group), notes: e.superset_with_next ? e.notes : "" }
+                ? { ...e, exercise_id: exercise.id, name: exercise.name, muscle: formatMuscles(exercise.muscle_group), thumbnail_url: exercise.thumbnail_url ?? null, video_url: exercise.video_url ?? null, notes: e.superset_with_next ? e.notes : "" }
                 : e,
             ),
           }
@@ -389,7 +394,7 @@ type ServerExercise = {
   notes: string | null;
   exercise_kind: string | null;
   superset_with_next: boolean | null;
-  exercises?: { name?: string | null; muscle_group?: string[] | string | null } | null;
+  exercises?: { name?: string | null; muscle_group?: string[] | string | null; thumbnail_url?: string | null; video_url?: string | null } | null;
 };
 
 export type ServerProgram = {
@@ -423,6 +428,8 @@ export function fromServerProgram(row: ServerProgram): BuilderProgram {
       exercise_id: exercise.exercise_id,
       name: exercise.exercises?.name ?? "Esercizio",
       muscle: formatMuscles(exercise.exercises?.muscle_group),
+      thumbnail_url: exercise.exercises?.thumbnail_url ?? null,
+      video_url: exercise.exercises?.video_url ?? null,
       kind: (EXERCISE_KINDS.find((kind) => kind.value === exercise.exercise_kind)?.value ?? "") as ExerciseKind | "",
       sets: exercise.sets ?? "",
       reps: exercise.reps ?? "",

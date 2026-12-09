@@ -6,6 +6,8 @@ import {
   addDay,
   addExercise,
   duplicateDay,
+  emptyExercise,
+  replaceExercise,
   emptyProgram,
   formatMuscles,
   fromServerProgram,
@@ -173,4 +175,26 @@ test("il catalogo si filtra per testo, accenti e gruppo muscolare", () => {
   assert.deepEqual(filterCatalog(CATALOG, "manubri", "").map((e) => e.id), ["c"]);
   assert.deepEqual(filterCatalog(CATALOG, "", "back").map((e) => e.id), ["b"]);
   assert.deepEqual(filterCatalog(CATALOG, "panca", "legs").map((e) => e.id), []);
+});
+
+test("immagine e video dell'esercizio arrivano nella scheda salvata, nell'aggiunta e nella sostituzione", () => {
+  const thumb = "https://x.test/t.jpg";
+  const video = "https://x.test/v.mp4";
+  const loaded = fromServerProgram({
+    id: "11111111-1111-4111-8111-111111111111",
+    customer_id: null, title: "T", description: null, coach_name: null, goal: null, level: null, starts_at: null, ends_at: null,
+    training_program_days: [{ day_name: "G1", sort_order: 1, training_day_exercises: [{
+      exercise_id: "22222222-2222-4222-8222-222222222222", sort_order: 1, sets: "3", reps: "10", rir: null, rest_seconds: 90, target_load: null,
+      notes: null, exercise_kind: null, superset_with_next: false, exercises: { name: "Squat", muscle_group: ["quadriceps"], thumbnail_url: thumb, video_url: video },
+    }] }],
+  });
+  assert.equal(loaded.days[0].exercises[0].thumbnail_url, thumb);
+  assert.equal(loaded.days[0].exercises[0].video_url, video);
+
+  const added = emptyExercise({ id: "33333333-3333-4333-8333-333333333333", name: "Leg press", thumbnail_url: thumb, video_url: null });
+  assert.equal(added.thumbnail_url, thumb);
+
+  const replaced = replaceExercise(loaded, loaded.days[0].key, loaded.days[0].exercises[0].key, { id: "33333333-3333-4333-8333-333333333333", name: "Leg press", thumbnail_url: "https://x.test/n.jpg", video_url: null });
+  assert.equal(replaced.days[0].exercises[0].thumbnail_url, "https://x.test/n.jpg");
+  assert.equal(replaced.days[0].exercises[0].video_url, null);
 });

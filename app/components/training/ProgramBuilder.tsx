@@ -215,8 +215,11 @@ function ExerciseRow({
       <div className={styles.exRow}>
         <span className={styles.exNum}>{index + 1}</span>
         <div className={styles.exName}>
-          <strong>{exercise.name}</strong>
-          {exercise.muscle ? <span>{exercise.muscle}</span> : null}
+          <ExerciseThumb name={exercise.name} thumbnailUrl={exercise.thumbnail_url} videoUrl={exercise.video_url} />
+          <div className={styles.exNameText}>
+            <strong>{exercise.name}</strong>
+            {exercise.muscle ? <span>{exercise.muscle}</span> : null}
+          </div>
         </div>
         <label className={styles.exCell}>
           <span className={styles.exCellLabel}>Serie</span>

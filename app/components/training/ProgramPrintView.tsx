@@ -32,6 +32,12 @@ function ExerciseRow({ exercise, index }: { exercise: BuilderExercise; index: nu
   return (
     <tr>
       <td className={styles.num}>{index + 1}</td>
+      <td className={styles.pic}>
+        {exercise.thumbnail_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.exImg} src={exercise.thumbnail_url} alt="" />
+        ) : null}
+      </td>
       <td>
         <strong>{exercise.name}</strong>
         {exercise.kind ? <span className={styles.kind}>{exercise.kind === "fondamentale" ? "Fondamentale" : "Complementare"}</span> : null}
@@ -116,6 +122,7 @@ export default function ProgramPrintView({ programId }: { programId: string }) {
                 <thead>
                   <tr>
                     <th className={styles.num}>#</th>
+                    <th className={styles.pic} aria-hidden="true"></th>
                     <th>Esercizio</th>
                     <th className={styles.cell}>Serie</th>
                     <th className={styles.cell}>Rip.</th>

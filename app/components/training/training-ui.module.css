@@ -298,15 +298,21 @@
 }
 .exName {
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.exNameText {
+  min-width: 0;
   display: grid;
   gap: 2px;
 }
-.exName strong {
+.exNameText strong {
   font-size: 14px;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.exName span {
+.exNameText span {
   font-size: 12px;
   color: var(--muted);
 }

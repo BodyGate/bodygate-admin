@@ -100,7 +100,7 @@ async function listTrainingData() {
 
 const PROGRAM_SELECT =
   "id, customer_id, title, description, coach_name, goal, level, starts_at, ends_at, customers(first_name,last_name), " +
-  "training_program_days(day_name, sort_order, training_day_exercises(exercise_id, sort_order, sets, reps, rir, rest_seconds, target_load, notes, exercise_kind, superset_with_next, exercises(name, muscle_group)))";
+  "training_program_days(day_name, sort_order, training_day_exercises(exercise_id, sort_order, sets, reps, rir, rest_seconds, target_load, notes, exercise_kind, superset_with_next, exercises(name, muscle_group, thumbnail_url, video_url)))";
 
 async function loadProgram(supabase: ReturnType<typeof serverSupabase>, id: string) {
   const { data, error } = await supabase.from("training_programs").select(PROGRAM_SELECT).eq("id", id).maybeSingle();
