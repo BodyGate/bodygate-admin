@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { PlatinumAppShell } from "@/components/bodygate-ui";
 import { useCurrentPermissions } from "../hooks/useCurrentPermissions";
+import { isTrainingOnlyRole } from "../lib/auth/roleScopes";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
@@ -44,11 +45,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 function OperationalShell({ children }: { children: React.ReactNode }) {
-  const { loading: permissionsLoading, hasPermission } = useCurrentPermissions();
+  const { loading: permissionsLoading, hasPermission, roleKey } = useCurrentPermissions();
 
   return (
     <PlatinumAppShell
       runtime
+      trainingOnly={isTrainingOnlyRole(roleKey)}
       systemStatus="Da verificare"
       paymentsAccess={
         permissionsLoading ? "loading" : hasPermission("view_payments") ? "allowed" : "denied"

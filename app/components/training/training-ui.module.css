@@ -262,7 +262,7 @@
 .exHeader,
 .exRow {
   display: grid;
-  grid-template-columns: 28px minmax(170px, 1fr) 60px 84px 80px 64px 84px 128px 144px;
+  grid-template-columns: 28px minmax(170px, 1fr) 60px 84px 80px 64px 84px 128px 180px;
   column-gap: 10px;
   align-items: center;
 }
@@ -588,3 +588,31 @@
     order: 3;
   }
 }
+
+/* Bozza automatica */
+.draftGrid { display: grid; gap: 16px; }
+.draftField { display: grid; gap: 6px; min-width: 0; }
+.draftLabel { font-size: 12px; font-weight: 600; color: var(--muted); }
+.draftHint { font-size: 12px; color: var(--muted); }
+.draftActions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.chipDanger { background: rgba(220, 38, 38, 0.12); border-color: #dc2626; color: #dc2626; }
+
+/* Analisi della scheda */
+.analysisGrid { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.analysisList { display: grid; gap: 8px; }
+.analysisRow { display: grid; grid-template-columns: minmax(90px, 1.1fr) minmax(60px, 1fr) auto auto; align-items: center; gap: 10px; font-size: 13px; }
+.analysisName { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.analysisBar { height: 6px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
+.analysisFill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.analysisUnder { background: #d97706; }
+.analysisOver { background: #dc2626; }
+.analysisValue { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 900px) {
+  .analysisGrid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Sostituzione di un esercizio */
+.swapPanel { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 12px; background: var(--bg-soft); }
+.swapTitle { font-size: 12px; font-weight: 600; color: var(--muted); }
+.swapEmpty { font-size: 13px; color: var(--muted); }
+.swapList { display: flex; flex-wrap: wrap; gap: 6px; }

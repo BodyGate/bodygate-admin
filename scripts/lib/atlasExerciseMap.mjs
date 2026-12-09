@@ -1,6 +1,8 @@
 // Mappatura pura (senza rete) da un esercizio della libreria di Atlas a una riga di
 // `public.exercises` di BodyGate. La usa scripts/import-atlas-exercises.mjs.
 
+import { CLASSIFIER_VERSION, classifyMechanics } from "./exerciseClassifier.mjs";
+
 export const MEDIA_BUCKET = "exercise-media";
 export const MEDIA_PREFIX = "atlas";
 
@@ -110,14 +112,6 @@ export function mapEquipment(equipment) {
   return mapped ? { items: [...mapped], unmapped: [] } : { items: [], unmapped: [key] };
 }
 
-/**
- * Stima della meccanica: solo per la forza, "compound" se coinvolge almeno 3 gruppi muscolari.
- * È una stima da rivedere, non un dato di Atlas: viene segnata nei metadati.
- */
-export function guessMechanics(category, groups) {
-  if (category !== "strength" || groups.length === 0) return null;
-  return groups.length >= 3 ? "compound" : "isolation";
-}
 
 export function slugify(text) {
   return String(text ?? "")
@@ -147,6 +141,7 @@ export function mapAtlasExercise(row, { publicBase, index = 0 }) {
   if (!difficulty) unmapped.push(`difficoltà: ${row.difficulty}`);
 
   const muscles = mapMuscles(row.target, row.secondary);
+  const mechanics = classifyMechanics({ name, category });
   unmapped.push(...muscles.unmapped.map((value) => `muscolo: ${value}`));
   const equipment = mapEquipment(row.equipment);
   unmapped.push(...equipment.unmapped.map((value) => `attrezzo: ${value}`));
@@ -162,11 +157,10 @@ export function mapAtlasExercise(row, { publicBase, index = 0 }) {
       muscle_group: muscles.groups,
       equipment: equipment.items,
       difficulty,
-      mechanics: guessMechanics(category, muscles.groups),
+      mechanics: mechanics.mechanics,
       description: row.description_it ?? null,
       instructions: Array.isArray(row.instructions_it) ? row.instructions_it : [],
       video_url: row.anim_path ? `${publicBase}/${mediaPath(row.anim_path)}` : null,
-      is_active: true,
       media_status: "atlas",
       media_attribution: null,
       display_order: 1000 + index,
@@ -178,7 +172,9 @@ export function mapAtlasExercise(row, { publicBase, index = 0 }) {
         target_it: row.target ?? null,
         equipment_it: row.equipment ?? null,
         category_it: row.category ?? null,
-        mechanics_guess: true,
+        mechanics_rule: mechanics.rule,
+        mechanics_version: CLASSIFIER_VERSION,
+        complex: mechanics.complex,
       },
     },
   };
