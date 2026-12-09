@@ -4,7 +4,6 @@ import test from "node:test";
 import {
   EQUIPMENT_IGNORED,
   MUSCLE_IGNORED,
-  guessMechanics,
   mapAtlasExercise,
   mapEquipment,
   mapMuscles,
@@ -44,12 +43,6 @@ test("un valore sconosciuto viene segnalato, non perso in silenzio", () => {
   assert.deepEqual(mapEquipment("catapulta").unmapped, ["catapulta"]);
 });
 
-test("la meccanica si stima solo per la forza", () => {
-  assert.equal(guessMechanics("strength", ["quadriceps", "glutes", "hamstrings"]), "compound");
-  assert.equal(guessMechanics("strength", ["biceps", "forearms"]), "isolation");
-  assert.equal(guessMechanics("cardio", ["quadriceps", "glutes", "hamstrings"]), null);
-  assert.equal(guessMechanics("strength", []), null);
-});
 
 const ROW = {
   ref: "f200-1467",
@@ -77,6 +70,9 @@ test("una riga di Atlas diventa una riga valida di exercises", () => {
   assert.deepEqual(record.equipment, ["dumbbell"]);
   assert.equal(record.difficulty, "intermediate");
   assert.equal(record.mechanics, "compound");
+  assert.equal(record.metadata.mechanics_rule, "nome");
+  assert.equal(record.metadata.mechanics_version, "nome-v2");
+  assert.equal("is_active" in record, false, "non riattivare esercizi archiviati a mano a ogni nuova importazione");
   assert.equal(record.video_url, `${BASE}/atlas/f200/1467.mp4`);
   assert.equal(record.display_order, 1003);
   assert.equal(record.metadata.ref, "f200-1467");

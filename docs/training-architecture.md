@@ -54,3 +54,8 @@ Online `training_day_exercises.exercise_id` punta a `exercises` (non `exercises_
 - Prova senza scrivere: `node --env-file=.env.local scripts/import-atlas-exercises.mjs`. Importazione: aggiungere `--apply`. Servono anche `ATLAS_SUPABASE_URL` e `ATLAS_SERVICE_ROLE_KEY` (progetto client-base-app). Si può rilanciare: gli slug sono deterministici.
 - La mappatura italiano -> enum è in `scripts/lib/atlasExerciseMap.mjs` (test in `tests/atlasExerciseMap.test.mjs`). La meccanica (fondamentale/complementare) è una stima, segnata in `metadata.mechanics_guess`.
 - Gli esercizi importati hanno solo il video: l'interfaccia usa il primo fotogramma come miniatura.
+
+### Fondamentale / complementare (`exercises.mechanics`)
+- `compound` = fondamentale, `isolation` = complementare. Atlas non fornisce il dato e il suo muscolo "principale" è spesso incoerente, quindi `scripts/lib/exerciseClassifier.mjs` decide dal tipo di movimento letto dal nome (regole in ordine di priorità, test in `tests/exerciseClassifier.test.mjs`).
+- Nei metadati restano `mechanics_rule` (`nome` oppure `ripiego`: nome non riconosciuto, resta complementare e va rivisto a mano), `mechanics_version` e `complex` (movimenti combinati o su superfici instabili: mai fondamentali, da evitare per i neofiti).
+- Rilanciare l'importazione ("Ricontrolla" nel Catalogo) riapplica le regole a tutti gli esercizi di Atlas senza riattivare quelli archiviati a mano.
