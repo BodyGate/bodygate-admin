@@ -17,6 +17,7 @@ import {
 import { LEVELS, MUSCLE_FILTERS, filterCatalog, formatEquipment, formatMuscles, type CatalogExercise } from "../../lib/training/programModel";
 import ProgramBuilder from "./ProgramBuilder";
 import AtlasImport from "./AtlasImport";
+import ThumbnailGenerator from "./ThumbnailGenerator";
 import ExerciseThumb from "./ExerciseThumb";
 import TrainingNav from "./TrainingNav";
 import styles from "./training-ui.module.css";
@@ -294,6 +295,7 @@ function Library({ exercises, onToggle, onReload }: { exercises: Exercise[]; onT
   return (
     <BGSection title="Catalogo" description={`${filtered.length} esercizi`}>
       <AtlasImport onDone={onReload} />
+      <ThumbnailGenerator onDone={onReload} />
       <div className={styles.toolbar}>
         <div className={styles.toolbarSearch}>
           <BGInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca esercizio, muscolo o attrezzo…" aria-label="Cerca esercizio" />

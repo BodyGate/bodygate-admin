@@ -36,7 +36,7 @@
     "qa:role-scopes": "node --experimental-strip-types --test tests/roleScopes.test.mjs tests/proxyTrainingOnly.test.mjs",
     "qa:api-guards": "node --test tests/apiGuardCoverage.test.mjs",
     "qa:tenant": "node --test tests/tenantProvision.test.mjs",
-    "qa:training": "node --test tests/trainingProgram.test.mjs tests/atlasExerciseMap.test.mjs tests/exerciseClassifier.test.mjs tests/draftGenerator.test.mjs",
+    "qa:training": "node --test tests/trainingProgram.test.mjs tests/atlasExerciseMap.test.mjs tests/exerciseClassifier.test.mjs tests/draftGenerator.test.mjs tests/thumbnailUpload.test.mjs",
     "tenant:provision": "node scripts/tenant/provision-tenant.mjs",
     "qa:password": "node --experimental-strip-types --test tests/passwordPolicy.test.mjs tests/changePassword.test.mjs"
   },
