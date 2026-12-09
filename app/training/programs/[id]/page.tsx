@@ -1,3 +1,27 @@
 import { BGPageShell } from "@/components/bodygate-ui";
 import TrainingPremiumClient from "@/app/components/training/TrainingPremiumClient";
-export default async function TrainingProgramPage({ params }: { params: Promise<{ id: string }> }) { const { id } = await params; return <BGPageShell><TrainingPremiumClient view="builder" programId={id} /></BGPageShell>; }
+
+type SearchParams = Record<string, string | string[] | undefined>;
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+export default async function TrainingProgramPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
+  const { id } = await params;
+  const query = await searchParams;
+  return (
+    <BGPageShell>
+      <TrainingPremiumClient
+        view="builder"
+        programId={id}
+        customerId={first(query.customer)}
+        customerName={first(query.name)?.slice(0, 80)}
+        fromId={first(query.from)}
+      />
+    </BGPageShell>
+  );
+}
