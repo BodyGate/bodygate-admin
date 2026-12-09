@@ -213,6 +213,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon.ico") ||
     pathname.startsWith("/images") ||
+    pathname.startsWith("/brand/") || // logo Body Energy: serve anche alle pagine pubbliche (scheda del cliente)
     pathname.startsWith("/public") ||
     pathname.startsWith("/manifest") ||
     pathname.startsWith("/site.webmanifest");
