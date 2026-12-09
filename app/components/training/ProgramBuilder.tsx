@@ -560,6 +560,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
         actions={
           <>
             <BGButton href="/training/programs" variant="secondary">Schede</BGButton>
+            {!isNew && program.program_id && !dirty ? <BGButton href={`/training/programs/${program.program_id}/print`} variant="secondary">PDF per il cliente</BGButton> : null}
             <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
           </>
         }
@@ -676,6 +677,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
               {showIssues && issues.length > 0 ? <BGStatusBadge tone="danger">{issues.length} {issues.length === 1 ? "problema" : "problemi"}</BGStatusBadge> : null}
             </div>
             <div className={styles.saveActions}>
+              {!isNew && program.program_id && !dirty ? <BGButton href={`/training/programs/${program.program_id}/print`} variant="secondary">PDF per il cliente</BGButton> : null}
               <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
             </div>
           </div>
