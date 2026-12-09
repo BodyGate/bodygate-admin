@@ -84,9 +84,8 @@ export default function ProgramPrintView({ programId }: { programId: string }) {
       {program ? (
         <article className={styles.sheet}>
           <header className={styles.head}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.logo} src="/brand/logo-body-energy-colore.svg" alt="Body Energy" />
             <div>
+              <div className={styles.brand}>Body Energy</div>
               <h1 className={styles.title}>{program.title}</h1>
               <div className={styles.meta}>
                 {program.customer_name ? <span>Cliente: <strong>{program.customer_name}</strong></span> : null}
