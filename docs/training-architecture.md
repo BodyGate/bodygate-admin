@@ -38,3 +38,19 @@ La migration `supabase/migrations/202607070001_training_atomic_rpc.sql` definisc
 
 ## Rollback atteso
 Se un giorno o un esercizio del payload non è valido, la RPC solleva eccezione e PostgreSQL annulla l'intera creazione del programma.
+
+## Builder schede (dicembre 2026)
+- `/training/programs/new` crea una scheda; `/training/programs/[id]` la modifica. Parametri opzionali: `?customer=<uuid>&name=<testo>` precompila il cliente (arriva da Atleti), `?from=<uuid>` usa una scheda esistente come modello (copia senza cliente).
+- Logica pura e validazione condivisa client/server: `app/lib/training/programModel.ts` (test: `npm run qa:training`).
+- `GET /api/training?program=<uuid>` legge una scheda con giorni ed esercizi; `?scope=catalog` restituisce il catalogo attivo e il nome dell'istruttore; `?customers=<testo>` cerca i clienti attivi (max 10).
+- `POST /api/training` con `action=save-program` valida il payload e chiama `save_training_program_atomic` (crea o aggiorna; in modifica i giorni vengono riscritti). Se l'istruttore non è indicato, viene usato il nome dell'utente connesso.
+- Rimosso il form "Salva esercizio" della libreria: non poteva funzionare (`slug` obbligatorio, valori enum diversi). L'azione `save-exercise` resta nell'API ma non ha più interfaccia.
+
+## Attenzione: `supabase/baseline` non è allineato al database
+Online `training_day_exercises.exercise_id` punta a `exercises` (non `exercises_library`) e `create_training_program_atomic` delega a `save_training_program_atomic`, che usa `day_name`, `sort_order`, `level`, `exercise_kind`, `superset_with_next`. La migrazione `202607070001` e il baseline descrivono invece uno schema precedente. Ricostruire il baseline dal database prima di usarlo come riferimento.
+
+## Importazione della libreria da Atlas
+- `scripts/import-atlas-exercises.mjs` porta i 823 esercizi di Atlas (`exercise_library`, in italiano, con istruzioni e video) in `exercises` e copia i video nel bucket pubblico `exercise-media`. Prima va applicata la migrazione `20261209120000_exercise_media_bucket.sql`.
+- Prova senza scrivere: `node --env-file=.env.local scripts/import-atlas-exercises.mjs`. Importazione: aggiungere `--apply`. Servono anche `ATLAS_SUPABASE_URL` e `ATLAS_SERVICE_ROLE_KEY` (progetto client-base-app). Si può rilanciare: gli slug sono deterministici.
+- La mappatura italiano -> enum è in `scripts/lib/atlasExerciseMap.mjs` (test in `tests/atlasExerciseMap.test.mjs`). La meccanica (fondamentale/complementare) è una stima, segnata in `metadata.mechanics_guess`.
+- Gli esercizi importati hanno solo il video: l'interfaccia usa il primo fotogramma come miniatura.

@@ -1,39 +1,105 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import styles from "./training-premium.module.css";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  BGButton,
+  BGCard,
+  BGEmptyState,
+  BGInput,
+  BGListRow,
+  BGPageHeader,
+  BGSection,
+  BGStatCard,
+  BGStatGrid,
+  BGStatusBadge,
+} from "@/components/bodygate-ui";
+import { LEVELS, MUSCLE_FILTERS, filterCatalog, formatEquipment, formatMuscles, type CatalogExercise } from "../../lib/training/programModel";
+import ProgramBuilder from "./ProgramBuilder";
+import AtlasImport from "./AtlasImport";
+import ExerciseThumb from "./ExerciseThumb";
+import TrainingNav from "./TrainingNav";
+import styles from "./training-ui.module.css";
 
 type Customer = { id: string; first_name: string | null; last_name: string | null; email?: string | null; phone?: string | null; is_active?: boolean | null };
-type Program = { id: string; customer_id: string | null; title: string; goal: string | null; coach_name: string | null; is_active: boolean | null; created_at: string; customers?: { first_name: string | null; last_name: string | null } | null };
-type Exercise = { id: string; name: string; muscle_group: string | null; equipment: string | null; difficulty: string | null; machine_brand?: string | null; machine_name?: string | null; machine_code?: string | null; is_active?: boolean | null };
+type Program = {
+  id: string;
+  customer_id: string | null;
+  title: string;
+  goal: string | null;
+  level: string | null;
+  coach_name: string | null;
+  is_active: boolean | null;
+  created_at: string;
+  customers?: { first_name: string | null; last_name: string | null } | null;
+};
+type Exercise = CatalogExercise & {
+  instructions?: string[] | string | null;
+  machine_brand?: string | null;
+  machine_name?: string | null;
+  machine_code?: string | null;
+  is_active?: boolean | null;
+};
 type Session = { id: string; status: string | null; started_at: string | null; completed_at: string | null; created_at: string | null };
 type TrainingData = { customers: Customer[]; customers_total?: number; programs: Program[]; exercises: Exercise[]; sessions: Session[] };
-type View = "dashboard" | "clients" | "programs" | "library" | "exercise" | "sessions" | "builder";
 
-type Props = { view: View; programId?: string; exerciseId?: string };
+export type TrainingView = "dashboard" | "clients" | "programs" | "library" | "exercise" | "sessions" | "builder";
+
+type Props = {
+  view: TrainingView;
+  programId?: string;
+  exerciseId?: string;
+  customerId?: string;
+  customerName?: string;
+  fromId?: string;
+};
 
 const emptyData: TrainingData = { customers: [], programs: [], exercises: [], sessions: [] };
 
-function fullName(customer?: Customer | Program["customers"] | null) {
-  return `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() || "Cliente non assegnato";
-}
+const fullName = (customer?: { first_name: string | null; last_name: string | null } | null) =>
+  `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() || "Cliente non assegnato";
+
+const levelLabel = (level: string | null) => LEVELS.find((item) => item.value === level)?.label ?? null;
+
+const dateFormat = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "short", year: "numeric" });
+const formatDate = (value: string | null) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : dateFormat.format(date);
+};
+
+const SESSION_STATUS: Record<string, { label: string; tone: "neutral" | "success" | "warning" | "info" }> = {
+  completed: { label: "Completata", tone: "success" },
+  in_progress: { label: "In corso", tone: "info" },
+  scheduled: { label: "Programmata", tone: "neutral" },
+  skipped: { label: "Saltata", tone: "warning" },
+};
 
 async function trainingRequest(payload?: Record<string, unknown>) {
-  const response = await fetch("/api/training", payload ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) } : undefined);
-  const result = (await response.json()) as { ok: boolean; data?: TrainingData; error?: string };
-  if (!response.ok || !result.ok) throw new Error(result.error || "Operazione Training fallita");
+  const response = await fetch("/api/training", payload ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) } : { cache: "no-store" });
+  const result = (await response.json().catch(() => null)) as { ok: boolean; data?: TrainingData; error?: string } | null;
+  if (!response.ok || !result?.ok) throw new Error(result?.error || "Operazione Training fallita");
   return result;
 }
 
-export default function TrainingPremiumClient({ view, programId, exerciseId }: Props) {
+export default function TrainingPremiumClient({ view, programId, exerciseId, customerId, customerName, fromId }: Props) {
+  if (view === "builder") {
+    return (
+      <div className={styles.stack}>
+        <TrainingNav />
+        <ProgramBuilder programId={programId ?? "new"} customerId={customerId} customerName={customerName} fromId={fromId} />
+      </div>
+    );
+  }
+  return <TrainingBrowser view={view} exerciseId={exerciseId} />;
+}
+
+function TrainingBrowser({ view, exerciseId }: { view: Exclude<TrainingView, "builder">; exerciseId?: string }) {
   const [data, setData] = useState<TrainingData>(emptyData);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
 
-  async function load() {
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
       const result = await trainingRequest();
       setData((result.data as TrainingData) || emptyData);
@@ -43,68 +109,281 @@ export default function TrainingPremiumClient({ view, programId, exerciseId }: P
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let alive = true;
+    trainingRequest()
+      .then((result) => { if (alive) { setData((result.data as TrainingData) || emptyData); setNotice(null); } })
+      .catch((error) => { if (alive) setNotice(error instanceof Error ? error.message : "Errore caricamento Training"); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
 
-  const activePrograms = data.programs.filter((program) => program.is_active !== false);
-  const activeExercises = data.exercises.filter((exercise) => exercise.is_active !== false);
-  const filteredExercises = useMemo(() => data.exercises.filter((exercise) => `${exercise.name} ${exercise.muscle_group || ""} ${exercise.equipment || ""}`.toLowerCase().includes(search.toLowerCase())), [data.exercises, search]);
-  const selectedProgram = data.programs.find((program) => program.id === programId);
-  const selectedExercise = data.exercises.find((exercise) => exercise.id === exerciseId) || filteredExercises[0];
+  const toggle = useCallback(async (table: "training_programs" | "exercises", id: string, isActive: boolean) => {
+    try {
+      await trainingRequest({ action: "toggle", table, id, is_active: isActive });
+      await load();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Operazione non riuscita");
+    }
+  }, [load]);
 
-  async function toggle(table: "training_programs" | "exercises", id: string, isActive: boolean) {
-    try { await trainingRequest({ action: "toggle", table, id, is_active: isActive }); await load(); } catch (error) { setNotice(error instanceof Error ? error.message : "Toggle fallito"); }
-  }
+  const titles: Record<Exclude<TrainingView, "builder">, { title: string; subtitle: string }> = {
+    dashboard: { title: "Training", subtitle: "Schede, atleti e catalogo esercizi del centro." },
+    clients: { title: "Atleti", subtitle: "Cerca un cliente e crea la sua scheda." },
+    programs: { title: "Schede", subtitle: "Le schede di allenamento assegnate ai clienti." },
+    library: { title: "Libreria esercizi", subtitle: "Il catalogo da cui gli istruttori compongono le schede." },
+    exercise: { title: "Dettaglio esercizio", subtitle: "Muscoli, attrezzo e istruzioni." },
+    sessions: { title: "Sessioni", subtitle: "Gli allenamenti registrati dai clienti." },
+  };
 
-  return <main className={styles.page}>
-    <section className={styles.hero}>
-      <div><p className={styles.kicker}>BodyGate Premium Training</p><h1>Training rebuild</h1><p>Modulo unico Platinum: dashboard, atleti, programmi atomici, builder, catalogo esercizi canonico e sessioni.</p></div>
-      <div className={styles.heroCard}><strong>{activePrograms.length}</strong><span>programmi attivi</span></div>
-    </section>
-    {notice && <div className={styles.notice}>{notice}</div>}
-    {loading ? <div className={styles.panel}>Caricamento dati server...</div> : null}
-    {view === "dashboard" && <Dashboard data={data} activeExercises={activeExercises.length} />}
-    {view === "clients" && <Clients customers={data.customers} programs={data.programs} />}
-    {view === "programs" && <Programs customers={data.customers} programs={data.programs} onReload={load} onNotice={setNotice} onToggle={toggle} />}
-    {view === "builder" && <Builder program={selectedProgram} exercises={activeExercises} />}
-    {view === "library" && <Library exercises={filteredExercises} search={search} setSearch={setSearch} onReload={load} onNotice={setNotice} onToggle={toggle} />}
-    {view === "exercise" && <ExerciseDetail exercise={selectedExercise} />}
-    {view === "sessions" && <Sessions sessions={data.sessions} />}
-  </main>;
+  return (
+    <div className={styles.stack}>
+      <TrainingNav />
+      <BGPageHeader
+        eyebrow="BodyGate · Training"
+        title={titles[view].title}
+        subtitle={titles[view].subtitle}
+        actions={view === "dashboard" || view === "programs" || view === "clients" ? <BGButton href="/training/programs/new">Nuova scheda</BGButton> : undefined}
+      />
+      {notice ? <BGCard variant="danger" role="alert">{notice}</BGCard> : null}
+      {loading && data === emptyData ? <BGCard variant="soft">Caricamento…</BGCard> : null}
+      {view === "dashboard" && <Dashboard data={data} />}
+      {view === "clients" && <Clients customers={data.customers} programs={data.programs} />}
+      {view === "programs" && <Programs programs={data.programs} onToggle={toggle} />}
+      {view === "library" && <Library exercises={data.exercises} onToggle={toggle} onReload={load} />}
+      {view === "exercise" && <ExerciseDetail exercise={data.exercises.find((item) => item.id === exerciseId)} loading={loading} />}
+      {view === "sessions" && <Sessions sessions={data.sessions} />}
+    </div>
+  );
 }
 
-function Dashboard({ data, activeExercises }: { data: TrainingData; activeExercises: number }) {
-  const athletesTruncated = typeof data.customers_total === "number" && data.customers_total > data.customers.length;
-  const athletesValue = athletesTruncated ? `${data.customers.length} di ${data.customers_total}` : data.customers.length;
-  const cards = [{ label: "Atleti", value: athletesValue }, { label: "Programmi", value: data.programs.length }, { label: "Esercizi canonici", value: activeExercises }, { label: "Sessioni", value: data.sessions.length }];
-  return <section className={styles.grid}>{cards.map((card) => <article className={styles.card} key={card.label}><span>{card.label}</span><strong>{card.value}</strong></article>)}</section>;
+function Dashboard({ data }: { data: TrainingData }) {
+  const activePrograms = data.programs.filter((program) => program.is_active !== false);
+  const activeExercises = data.exercises.filter((exercise) => exercise.is_active !== false).length;
+  const total = typeof data.customers_total === "number" ? data.customers_total : data.customers.length;
+  const recent = data.programs.slice(0, 5);
+  return (
+    <>
+      <BGStatGrid>
+        <BGStatCard label="Atleti" value={total} />
+        <BGStatCard label="Schede attive" value={activePrograms.length} note={`${data.programs.length} in totale`} />
+        <BGStatCard label="Esercizi in libreria" value={activeExercises} />
+        <BGStatCard label="Sessioni" value={data.sessions.length} />
+      </BGStatGrid>
+      <BGSection title="Ultime schede" actions={<BGButton href="/training/programs" variant="secondary">Vedi tutte</BGButton>}>
+        {recent.length === 0 ? (
+          <BGEmptyState title="Nessuna scheda ancora" description="Crea la prima scheda scegliendo un cliente e gli esercizi dal catalogo." />
+        ) : (
+          recent.map((program) => <ProgramRow key={program.id} program={program} />)
+        )}
+      </BGSection>
+    </>
+  );
+}
+
+function ProgramRow({ program, onToggle }: { program: Program; onToggle?: (table: "training_programs", id: string, isActive: boolean) => void }) {
+  const level = levelLabel(program.level);
+  const meta = [fullName(program.customers), program.goal, formatDate(program.created_at)].filter(Boolean).join(" · ");
+  const suspended = program.is_active === false;
+  return (
+    <BGListRow
+      title={<Link className={styles.rowLink} href={`/training/programs/${program.id}`}>{program.title}</Link>}
+      meta={meta}
+      actions={
+        <>
+          {level ? <BGStatusBadge tone="info">{level}</BGStatusBadge> : null}
+          <BGStatusBadge tone={suspended ? "warning" : "success"}>{suspended ? "Sospesa" : "Attiva"}</BGStatusBadge>
+          {onToggle ? (
+            <>
+              <BGButton variant="secondary" href={`/training/programs/new?from=${program.id}`}>Duplica</BGButton>
+              <BGButton variant="ghost" onClick={() => onToggle("training_programs", program.id, suspended)}>{suspended ? "Riattiva" : "Sospendi"}</BGButton>
+            </>
+          ) : null}
+        </>
+      }
+    />
+  );
 }
 
 function Clients({ customers, programs }: { customers: Customer[]; programs: Program[] }) {
-  return <section className={styles.panel}><h2>Clienti / Atleti</h2><div className={styles.list}>{customers.map((customer) => <div className={styles.row} key={customer.id}><div><strong>{fullName(customer)}</strong><span>{customer.email || customer.phone || "Profilo atleta"}</span></div><b>{programs.filter((program) => program.customer_id === customer.id).length} programmi</b></div>)}</div></section>;
+  const [query, setQuery] = useState("");
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    programs.forEach((program) => { if (program.customer_id) map.set(program.customer_id, (map.get(program.customer_id) ?? 0) + 1); });
+    return map;
+  }, [programs]);
+  const filtered = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return customers.filter((customer) => {
+      if (!words.length) return true;
+      const haystack = `${customer.first_name ?? ""} ${customer.last_name ?? ""} ${customer.email ?? ""} ${customer.phone ?? ""}`.toLowerCase();
+      return words.every((word) => haystack.includes(word));
+    });
+  }, [customers, query]);
+  const visible = filtered.slice(0, 50);
+  return (
+    <BGSection title="Elenco atleti" description={`${customers.length} clienti`}>
+      <BGInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca per nome, telefono o email…" aria-label="Cerca atleta" />
+      {visible.length === 0 ? (
+        <BGEmptyState title="Nessun atleta trovato" description="Controlla il nome o prova con il telefono." />
+      ) : (
+        visible.map((customer) => {
+          const name = fullName(customer);
+          const count = counts.get(customer.id) ?? 0;
+          return (
+            <BGListRow
+              key={customer.id}
+              title={name}
+              meta={customer.phone || customer.email || "Nessun contatto"}
+              actions={
+                <>
+                  <BGStatusBadge tone={count > 0 ? "success" : "neutral"}>{count === 1 ? "1 scheda" : `${count} schede`}</BGStatusBadge>
+                  <BGButton variant="secondary" href={`/training/programs/new?customer=${customer.id}&name=${encodeURIComponent(name)}`}>Nuova scheda</BGButton>
+                </>
+              }
+            />
+          );
+        })
+      )}
+      {filtered.length > visible.length ? <p className={styles.countNote}>Mostrati {visible.length} di {filtered.length}: affina la ricerca.</p> : null}
+    </BGSection>
+  );
 }
 
-function Programs({ customers, programs, onReload, onNotice, onToggle }: { customers: Customer[]; programs: Program[]; onReload: () => Promise<void>; onNotice: (value: string | null) => void; onToggle: (table: "training_programs", id: string, isActive: boolean) => Promise<void> }) {
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    try {
-      await trainingRequest({ action: "create-program", payload: { customer_id: form.get("customer_id"), title: form.get("title"), goal: form.get("goal"), days: [] } });
-      event.currentTarget.reset(); await onReload();
-    } catch (error) { onNotice(error instanceof Error ? error.message : "Creazione atomica fallita"); }
-  }
-  return <section className={styles.twoCols}><form className={styles.panel} onSubmit={submit}><h2>Nuovo programma atomico</h2><select name="customer_id" required><option value="">Seleziona atleta</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{fullName(customer)}</option>)}</select><input name="title" required placeholder="Titolo programma" /><input name="goal" placeholder="Obiettivo" /><button>Creazione via RPC atomica</button></form><div className={styles.panel}><h2>Programmi</h2>{programs.map((program) => <div className={styles.row} key={program.id}><div><Link href={`/training/programs/${program.id}`}>{program.title}</Link><span>{fullName(program.customers)} · {program.goal || "Obiettivo libero"}</span></div><button type="button" onClick={() => onToggle("training_programs", program.id, program.is_active === false)}>{program.is_active === false ? "Attiva" : "Sospendi"}</button></div>)}</div></section>;
+function Programs({ programs, onToggle }: { programs: Program[]; onToggle: (table: "training_programs", id: string, isActive: boolean) => void }) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<"all" | "active" | "suspended">("active");
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered = programs.filter((program) => {
+    if (status === "active" && program.is_active === false) return false;
+    if (status === "suspended" && program.is_active !== false) return false;
+    if (!words.length) return true;
+    const haystack = `${program.title} ${program.goal ?? ""} ${fullName(program.customers)} ${program.coach_name ?? ""}`.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+  return (
+    <BGSection title="Schede" description={`${filtered.length} di ${programs.length}`}>
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarSearch}>
+          <BGInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca per titolo, cliente o istruttore…" aria-label="Cerca scheda" />
+        </div>
+        <div className={styles.chips} role="group" aria-label="Stato">
+          {([["active", "Attive"], ["suspended", "Sospese"], ["all", "Tutte"]] as const).map(([value, label]) => (
+            <button key={value} type="button" className={`${styles.chip} ${status === value ? styles.chipActive : ""}`.trim()} aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {filtered.length === 0 ? (
+        <BGEmptyState title="Nessuna scheda trovata" description="Cambia filtro o crea una nuova scheda." />
+      ) : (
+        filtered.map((program) => <ProgramRow key={program.id} program={program} onToggle={onToggle} />)
+      )}
+    </BGSection>
+  );
 }
 
-function Builder({ program, exercises }: { program?: Program; exercises: Exercise[] }) {
-  return <section className={styles.panel}><h2>Builder programma</h2><p>{program ? `${program.title} · ${fullName(program.customers)}` : "Programma non trovato"}</p><div className={styles.grid}>{exercises.slice(0, 9).map((exercise) => <article className={styles.card} key={exercise.id}><strong>{exercise.name}</strong><span>{exercise.muscle_group || "Full body"}</span></article>)}</div></section>;
+function Library({ exercises, onToggle, onReload }: { exercises: Exercise[]; onToggle: (table: "exercises", id: string, isActive: boolean) => void; onReload: () => void }) {
+  const [query, setQuery] = useState("");
+  const [muscle, setMuscle] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const base = showArchived ? exercises : exercises.filter((exercise) => exercise.is_active !== false);
+  const filtered = useMemo(() => filterCatalog(base, query, muscle) as Exercise[], [base, query, muscle]);
+  const visible = filtered.slice(0, 80);
+  return (
+    <BGSection title="Catalogo" description={`${filtered.length} esercizi`}>
+      <AtlasImport onDone={onReload} />
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarSearch}>
+          <BGInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca esercizio, muscolo o attrezzo…" aria-label="Cerca esercizio" />
+        </div>
+        <button type="button" className={`${styles.chip} ${showArchived ? styles.chipActive : ""}`.trim()} aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)}>Mostra archiviati</button>
+      </div>
+      <div className={styles.chips}>
+        <button type="button" className={`${styles.chip} ${muscle === "" ? styles.chipActive : ""}`.trim()} onClick={() => setMuscle("")}>Tutti</button>
+        {MUSCLE_FILTERS.map((filter) => (
+          <button key={filter.value} type="button" className={`${styles.chip} ${muscle === filter.value ? styles.chipActive : ""}`.trim()} aria-pressed={muscle === filter.value} onClick={() => setMuscle(muscle === filter.value ? "" : filter.value)}>{filter.label}</button>
+        ))}
+      </div>
+      {visible.length === 0 ? (
+        <BGEmptyState title="Nessun esercizio trovato" description="Prova con un'altra parola o togli il filtro." />
+      ) : (
+        visible.map((exercise) => {
+          const details = [formatMuscles(exercise.muscle_group), formatEquipment(exercise.equipment)].filter(Boolean).join(" · ");
+          const archived = exercise.is_active === false;
+          return (
+            <BGListRow
+              key={exercise.id}
+              title={
+                <span className={styles.rowMain}>
+                  <ExerciseThumb name={exercise.name} thumbnailUrl={exercise.thumbnail_url} videoUrl={exercise.video_url} />
+                  <Link className={styles.rowLink} href={`/training/library/${exercise.id}`}>{exercise.name}</Link>
+                </span>
+              }
+              meta={details || "Nessun dettaglio"}
+              actions={
+                <>
+                  {archived ? <BGStatusBadge tone="warning">Archiviato</BGStatusBadge> : null}
+                  <BGButton variant="ghost" onClick={() => onToggle("exercises", exercise.id, archived)}>{archived ? "Ripristina" : "Archivia"}</BGButton>
+                </>
+              }
+            />
+          );
+        })
+      )}
+      {filtered.length > visible.length ? <p className={styles.countNote}>Mostrati {visible.length} di {filtered.length}: affina la ricerca.</p> : null}
+    </BGSection>
+  );
 }
 
-function Library({ exercises, search, setSearch, onReload, onNotice, onToggle }: { exercises: Exercise[]; search: string; setSearch: (value: string) => void; onReload: () => Promise<void>; onNotice: (value: string | null) => void; onToggle: (table: "exercises", id: string, isActive: boolean) => Promise<void> }) {
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = new FormData(event.currentTarget); try { await trainingRequest({ action: "save-exercise", payload: { name: form.get("name"), muscle_group: form.get("muscle_group"), equipment: form.get("equipment"), difficulty: form.get("difficulty"), is_active: true } }); event.currentTarget.reset(); await onReload(); } catch (error) { onNotice(error instanceof Error ? error.message : "Salvataggio esercizio fallito"); } }
-  return <section className={styles.twoCols}><form className={styles.panel} onSubmit={submit}><h2>Catalogo exercises</h2><input name="name" required placeholder="Nome esercizio" /><input name="muscle_group" placeholder="Gruppo muscolare" /><input name="equipment" placeholder="Attrezzatura" /><select name="difficulty"><option>base</option><option>intermedio</option><option>avanzato</option></select><button>Salva esercizio</button></form><div className={styles.panel}><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cerca nel catalogo" />{exercises.map((exercise) => <div className={styles.row} key={exercise.id}><div><Link href={`/training/library/${exercise.id}`}>{exercise.name}</Link><span>{exercise.muscle_group || "No gruppo"} · {exercise.equipment || "No attrezzo"}</span></div><button type="button" onClick={() => onToggle("exercises", exercise.id, exercise.is_active === false)}>{exercise.is_active === false ? "Attiva" : "Archivia"}</button></div>)}</div></section>;
+const DIFFICULTY: Record<string, string> = { beginner: "Base", intermediate: "Intermedio", advanced: "Avanzato", elite: "Elite" };
+
+function ExerciseDetail({ exercise, loading }: { exercise?: Exercise; loading: boolean }) {
+  if (!exercise) return loading ? null : <BGEmptyState title="Esercizio non trovato" description="Potrebbe essere stato rimosso dal catalogo." />;
+  const steps = Array.isArray(exercise.instructions) ? exercise.instructions : exercise.instructions ? [exercise.instructions] : [];
+  return (
+    <BGSection title={exercise.name} actions={<BGButton href="/training/library" variant="secondary">Libreria</BGButton>}>
+      <div className={styles.detailGrid}>
+        {exercise.video_url ? (
+          <video className={styles.detailImage} src={exercise.video_url} controls loop muted playsInline preload="metadata" aria-label={`Video dell'esercizio ${exercise.name}`} />
+        ) : exercise.thumbnail_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.detailImage} src={exercise.thumbnail_url} alt={exercise.name} />
+        ) : (
+          <BGEmptyState title="Nessuna immagine" />
+        )}
+        <div>
+          <div className={styles.facts}>
+            {formatMuscles(exercise.muscle_group, 6) ? <BGStatusBadge tone="info">{formatMuscles(exercise.muscle_group, 6)}</BGStatusBadge> : null}
+            {formatEquipment(exercise.equipment, 4) ? <BGStatusBadge>{formatEquipment(exercise.equipment, 4)}</BGStatusBadge> : null}
+            {exercise.difficulty ? <BGStatusBadge>{DIFFICULTY[exercise.difficulty] ?? exercise.difficulty}</BGStatusBadge> : null}
+            {exercise.machine_name ? <BGStatusBadge tone="success">{[exercise.machine_brand, exercise.machine_name].filter(Boolean).join(" ")}</BGStatusBadge> : null}
+          </div>
+          {steps.length ? (
+            <ol className={styles.steps}>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+          ) : (
+            <p style={{ color: "var(--muted)" }}>Nessuna istruzione presente per questo esercizio.</p>
+          )}
+        </div>
+      </div>
+    </BGSection>
+  );
 }
 
-function ExerciseDetail({ exercise }: { exercise?: Exercise }) { return <section className={styles.panel}><h2>Dettaglio esercizio</h2>{exercise ? <div className={styles.detail}><strong>{exercise.name}</strong><span>{exercise.muscle_group || "Gruppo da definire"}</span><span>{exercise.machine_brand || "BodyGate"} {exercise.machine_name || "Premium"}</span><p>{exercise.machine_code || "QR macchina e video vengono collegati al record canonico exercises."}</p></div> : <p>Nessun esercizio trovato.</p>}</section>; }
-function Sessions({ sessions }: { sessions: Session[] }) { return <section className={styles.panel}><h2>Sessioni workout</h2>{sessions.map((session) => <div className={styles.row} key={session.id}><strong>{session.status || "programmata"}</strong><span>{session.started_at || session.created_at || "data non impostata"}</span></div>)}</section>; }
+function Sessions({ sessions }: { sessions: Session[] }) {
+  return (
+    <BGSection title="Ultime sessioni" description="Le ultime 50 registrate.">
+      {sessions.length === 0 ? (
+        <BGEmptyState title="Nessuna sessione registrata" description="Compariranno qui quando i clienti inizieranno ad allenarsi con la scheda." />
+      ) : (
+        sessions.map((session) => {
+          const status = SESSION_STATUS[session.status ?? ""] ?? { label: session.status || "Programmata", tone: "neutral" as const };
+          return (
+            <BGListRow key={session.id} title={formatDate(session.started_at || session.created_at)} meta={session.completed_at ? `Completata il ${formatDate(session.completed_at)}` : undefined} actions={<BGStatusBadge tone={status.tone}>{status.label}</BGStatusBadge>} />
+          );
+        })
+      )}
+    </BGSection>
+  );
+}
