@@ -75,6 +75,10 @@ export type CatalogExercise = {
   difficulty?: string | null;
   thumbnail_url?: string | null;
   video_url?: string | null;
+  /** Dati usati dalla bozza automatica (arrivano dal catalogo del server). */
+  category?: string | null;
+  mechanics?: string | null;
+  complex?: boolean | string | null;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -225,6 +229,25 @@ export function moveExercise(program: BuilderProgram, dayKey: string, exerciseKe
       const from = day.exercises.findIndex((e) => e.key === exerciseKey);
       return { ...day, exercises: move(day.exercises, from, from + direction) };
     }),
+  };
+}
+
+/** Sostituisce un esercizio con un altro del catalogo mantenendo serie, ripetizioni, RIR, recupero, carico e tipo. */
+export function replaceExercise(program: BuilderProgram, dayKey: string, exerciseKey: string, exercise: CatalogExercise): BuilderProgram {
+  return {
+    ...program,
+    days: program.days.map((day) =>
+      day.key === dayKey
+        ? {
+            ...day,
+            exercises: day.exercises.map((e) =>
+              e.key === exerciseKey
+                ? { ...e, exercise_id: exercise.id, name: exercise.name, muscle: formatMuscles(exercise.muscle_group), notes: e.superset_with_next ? e.notes : "" }
+                : e,
+            ),
+          }
+        : day,
+    ),
   };
 }
 
