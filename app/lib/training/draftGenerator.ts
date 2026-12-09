@@ -157,7 +157,7 @@ export function groupOfExercise(exercise: Pick<CatalogExercise, "name" | "muscle
 }
 
 /** Esercizi troppo particolari o rischiosi per una bozza automatica: l'istruttore può sempre aggiungerli a mano. */
-const EXOTIC = /marcia|sissy|svend|chopper|jefferson|zercher|gorilla|renegade|thruster|tergicristallo|ab roller|ab wheel|landmine|\bkas\b|dietro la nuca|wood ?chop|cable (lift|low)|negative|a contatto|salita sul box|passo indietro|kettlebell swing|swing con|pendulum|reverse hack|contrazione|frog pump|fire hydrant|iperestensioni inverse|ponte \(|tenuta|calcio/;
+const EXOTIC = /marcia|sissy|svend|chopper|jefferson|zercher|gorilla|renegade|thruster|tergicristallo|ab roller|ab wheel|landmine|\bkas\b|dietro la nuca|wood ?chop|cable (lift|low)|negative|a contatto|salita sul box|passo indietro|kettlebell swing|swing con|pendulum|reverse hack|contrazione|frog pump|fire hydrant|iperestensioni inverse|ponte \(|tenuta|calcio|wall sit|plank|isometric|isometri|\bhold\b|statico|statica/;
 
 function toCandidate(exercise: CatalogExercise): Candidate | null {
   if (exercise.category && exercise.category !== "strength") return null;
