@@ -46,7 +46,9 @@ import {
   type CatalogExercise,
   type ValidationIssue,
 } from "../../lib/training/programModel";
+import DraftGeneratorPanel from "./DraftGeneratorPanel";
 import ExerciseThumb from "./ExerciseThumb";
+import ProgramAnalysis from "./ProgramAnalysis";
 import styles from "./training-ui.module.css";
 
 type Props = {
@@ -562,6 +564,23 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
             </div>
           </BGSection>
 
+          <DraftGeneratorPanel
+            catalog={catalog}
+            level={program.level}
+            hasExercises={totals.exercises > 0}
+            onLevelChange={(level) => change((current) => ({ ...current, level }))}
+            onApply={(draft) => {
+              change((current) => ({
+                ...current,
+                days: draft.days,
+                level: draft.level,
+                goal: current.goal.trim() ? current.goal : draft.goalLabel,
+                description: draft.notes.slice(0, LIMITS.maxDescription),
+              }));
+              setActiveDayKey(draft.days[0]?.key ?? "");
+            }}
+          />
+
           {program.days.map((day, index) => (
             <DayCard
               key={day.key}
@@ -586,6 +605,8 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
               onExerciseRemove={(exerciseKey) => change((current) => removeExercise(current, day.key, exerciseKey))}
             />
           ))}
+
+          <ProgramAnalysis program={program} catalog={catalog} />
 
           <BGButton
             variant="secondary"

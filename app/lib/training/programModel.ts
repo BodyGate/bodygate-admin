@@ -75,6 +75,10 @@ export type CatalogExercise = {
   difficulty?: string | null;
   thumbnail_url?: string | null;
   video_url?: string | null;
+  /** Dati usati dalla bozza automatica (arrivano dal catalogo del server). */
+  category?: string | null;
+  mechanics?: string | null;
+  complex?: boolean | string | null;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

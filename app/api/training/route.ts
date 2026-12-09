@@ -139,14 +139,23 @@ async function handleGET(request: NextRequest) {
       return NextResponse.json({ ok: true, customers: await searchCustomers(customerQuery) });
     }
     if (params.get("scope") === "catalog") {
-      const { data, error } = await serverSupabase()
-        .from("exercises")
-        .select("id, name, muscle_group, equipment, difficulty, thumbnail_url, video_url")
-        .eq("is_active", true)
-        .order("name", { ascending: true });
-      if (error) throw new Error(error.message);
+      // PostgREST taglia a 1000 righe per richiesta: si legge a pagine così il catalogo non viene troncato in silenzio.
+      const supabase = serverSupabase();
+      const data: JsonRecord[] = [];
+      for (let from = 0; from < 10000; from += 1000) {
+        const { data: page, error } = await supabase
+          .from("exercises")
+          .select("id, name, muscle_group, equipment, difficulty, thumbnail_url, video_url, category, mechanics, complex:metadata->>complex")
+          .eq("is_active", true)
+          .order("name", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, from + 999);
+        if (error) throw new Error(error.message);
+        data.push(...(page ?? []));
+        if (!page || page.length < 1000) break;
+      }
       const { staffName } = await getCurrentAuthContext();
-      return NextResponse.json({ ok: true, exercises: data ?? [], staff_name: staffName });
+      return NextResponse.json({ ok: true, exercises: data, staff_name: staffName });
     }
     const programId = params.get("program");
     if (programId !== null) {

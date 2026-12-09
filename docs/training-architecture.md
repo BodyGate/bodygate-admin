@@ -59,3 +59,16 @@ Online `training_day_exercises.exercise_id` punta a `exercises` (non `exercises_
 - `compound` = fondamentale, `isolation` = complementare. Atlas non fornisce il dato e il suo muscolo "principale" è spesso incoerente, quindi `scripts/lib/exerciseClassifier.mjs` decide dal tipo di movimento letto dal nome (regole in ordine di priorità, test in `tests/exerciseClassifier.test.mjs`).
 - Nei metadati restano `mechanics_rule` (`nome` oppure `ripiego`: nome non riconosciuto, resta complementare e va rivisto a mano), `mechanics_version` e `complex` (movimenti combinati o su superfici instabili: mai fondamentali, da evitare per i neofiti).
 - Rilanciare l'importazione ("Ricontrolla" nel Catalogo) riapplica le regole a tutti gli esercizi di Atlas senza riattivare quelli archiviati a mano.
+
+## Bozza automatica
+
+`app/lib/training/draftGenerator.ts` (modulo puro, testato in `tests/draftGenerator.test.mjs`) costruisce una bozza con il metodo Client Base:
+
+1. i **giorni** scelgono la suddivisione in monofrequenza (1-6 giorni, variante glutei a 4 giorni);
+2. il **livello** decide volume, tetti per seduta, ripetizioni, RIR e recuperi (il professionista non ha bozza automatica);
+3. l'**obiettivo** sposta la posizione dentro le fasce e cambia ripetizioni, recuperi, superserie (solo dimagrimento) e note;
+4. la **sicurezza**: semaforo rosso blocca, giallo restringe esercizi/RIR/ripetizioni e scrive limiti generici nelle note (mai il nome della condizione).
+
+Usa solo esercizi `strength` con `mechanics` valorizzato, esclude i `complex`, gli esercizi sopra livello e quelli già scelti; i fondamentali vengono prima dei complementari. La durata di ogni seduta (≈ serie × (45 s + recupero) + riscaldamento) è tenuta entro il limite scelto. A parità di dati la bozza è identica.
+
+`app/lib/training/programAnalysis.ts` calcola serie settimanali per gruppo (dirette 1, indirette 0,5) rispetto alla fascia del livello e la durata stimata; la mostra `ProgramAnalysis.tsx` sotto i giorni del builder. Il pannello `DraftGeneratorPanel.tsx` è sopra i giorni e sostituisce i giorni (con conferma) e le note della scheda.
