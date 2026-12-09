@@ -210,16 +210,23 @@ export function authFailureResponse(error: unknown): NextResponse | null {
 /**
  * Protegge un handler di route: prima dell'handler verifica sessione e permessi.
  *   export const POST = withPermission("manage_staff", handlePOST);
+ * Con { adminOnly: true } come terzo argomento serve anche il ruolo amministratore.
  */
 export function withPermission<Args extends unknown[]>(
   permission: string | string[],
   handler: (...args: Args) => Promise<Response>,
+  options: { adminOnly?: boolean } = {},
 ) {
   const required = Array.isArray(permission) ? permission : [permission];
 
   return async (...args: Args): Promise<Response> => {
     try {
-      await requirePermission(...required);
+      const context = await requirePermission(...required);
+      // Operazioni che cambiano chi puo' fare cosa (ruoli, permessi, staff):
+      // il permesso "manage_staff" non basta, serve essere amministratore.
+      if (options.adminOnly && !context.isAdmin) {
+        throw new ForbiddenError("Solo un amministratore puo' farlo.");
+      }
     } catch (error) {
       const failure = authFailureResponse(error);
       if (failure) return failure;

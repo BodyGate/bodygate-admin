@@ -127,5 +127,5 @@ async function handlePOST(request: NextRequest) {
   }
 }
 
-export const GET = withPermission("manage_training", handleGET);
-export const POST = withPermission("manage_training", handlePOST);
+export const GET = withPermission("manage_training", handleGET, { adminOnly: true });
+export const POST = withPermission("manage_training", handlePOST, { adminOnly: true });
