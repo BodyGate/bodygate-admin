@@ -3,30 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { BGButton, BGCard } from "@/components/bodygate-ui";
-import { LEVELS, type BuilderExercise, type BuilderProgram } from "../../lib/training/programModel";
+import type { BuilderExercise, BuilderProgram } from "../../lib/training/programModel";
+import { formatDate, levelLabel, parseNotes, restLabel } from "../../lib/training/sheetFormat";
 
 import styles from "./program-print.module.css";
-
-const levelLabel = (value: string) => LEVELS.find((level) => level.value === value)?.label ?? value;
-const formatDate = (value: string) => (value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString("it-IT") : "");
-
-function restLabel(seconds: string) {
-  const value = Number(seconds);
-  if (!Number.isFinite(value) || value <= 0) return "—";
-  return value >= 60 ? `${Math.floor(value / 60)}′${value % 60 ? ` ${value % 60}″` : ""}` : `${value}″`;
-}
-
-/** Le note generali sono una voce per riga nel formato "Etichetta: testo". */
-function parseNotes(description: string) {
-  return description
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const match = /^([^:]{2,24}):\s*(.+)$/.exec(line);
-      return match ? { label: match[1], text: match[2] } : { label: "", text: line };
-    });
-}
 
 function ExerciseRow({ exercise, index }: { exercise: BuilderExercise; index: number }) {
   return (

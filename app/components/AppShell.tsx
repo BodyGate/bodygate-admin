@@ -17,6 +17,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/mobile") ||
     pathname.startsWith("/staff-mobile") ||
     pathname.startsWith("/pass") ||
+    pathname.startsWith("/scheda") ||
     pathname.startsWith("/login") ||
     isReceiptPage ||
     isContractPrintPage;
@@ -33,7 +34,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         className="app-standalone-shell"
         style={{
           minHeight: "100vh",
-          background: isReceiptPage || isContractPrintPage ? "#ffffff" : "#050505",
+          background: isReceiptPage || isContractPrintPage || pathname.startsWith("/scheda") ? "#ffffff" : "#050505",
         }}
       >
         {children}

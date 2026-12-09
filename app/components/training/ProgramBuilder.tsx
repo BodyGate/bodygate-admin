@@ -51,6 +51,7 @@ import {
 import DraftGeneratorPanel from "./DraftGeneratorPanel";
 import ExerciseThumb from "./ExerciseThumb";
 import ProgramAnalysis from "./ProgramAnalysis";
+import ShareSheetPanel from "./ShareSheetPanel";
 import styles from "./training-ui.module.css";
 
 type Props = {
@@ -430,6 +431,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [showIssues, setShowIssues] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [activeDayKey, setActiveDayKey] = useState("");
   const [snapshot, setSnapshot] = useState("");
 
@@ -566,6 +568,8 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
         }
       />
 
+      {shareOpen && program.program_id ? <ShareSheetPanel programId={program.program_id} customerName={program.customer_name} onClose={() => setShareOpen(false)} /> : null}
+
       {notice ? <BGCard variant={notice.tone === "success" ? "success" : "danger"} role="status">{notice.text}</BGCard> : null}
 
       <div className={styles.builderGrid}>
@@ -677,6 +681,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
               {showIssues && issues.length > 0 ? <BGStatusBadge tone="danger">{issues.length} {issues.length === 1 ? "problema" : "problemi"}</BGStatusBadge> : null}
             </div>
             <div className={styles.saveActions}>
+              {!isNew && program.program_id && !dirty ? <BGButton variant="secondary" onClick={() => setShareOpen(true)}>Invia al cliente</BGButton> : null}
               {!isNew && program.program_id && !dirty ? <BGButton href={`/training/programs/${program.program_id}/print`} variant="secondary">PDF per il cliente</BGButton> : null}
               <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
             </div>

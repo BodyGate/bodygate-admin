@@ -37,7 +37,8 @@ const machineProtectedPaths = new Set([
 // no operational actions, no real customer/session data. AppShell already
 // treats it as an isolated, unauthenticated area (isIsolatedUiLab) — this
 // mirrors that here so the middleware doesn't redirect it to /login first.
-const publicPagePrefixes = ["/mobile", "/staff-mobile", "/ui-lab/platinum"];
+// /scheda/[token]: la scheda di allenamento che il cliente apre dal link ricevuto (token non indovinabile).
+const publicPagePrefixes = ["/mobile", "/staff-mobile", "/scheda", "/ui-lab/platinum"];
 
 type MachineAuthMode = "off" | "observe" | "enforce";
 
