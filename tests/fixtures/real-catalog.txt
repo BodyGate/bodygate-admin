@@ -1,0 +1,248 @@
+Ab roller|abs|barbell|i|i
+Ab wheel|abs|bodyweight|i|i
+Abductor machine|abductors|machine|b|i
+Abduttori alla macchina|glutes|machine|b|i
+Abduzione dell'anca ai cavi|glutes|cable|b|i
+Affondi camminati|quadriceps|bodyweight|b|c
+Affondi camminati con manubri|quadriceps|dumbbell|i|c
+Affondi con bilanciere|quadriceps|barbell|i|c
+Affondi con hack squat|quadriceps|bodyweight|i|c
+Affondi in avanti|quadriceps|bodyweight|b|c
+Affondi incrociati (curtsy lunge)|glutes|bodyweight|b|c
+Affondi incrociati con manubri|glutes|dumbbell|i|c
+Affondi indietro|quadriceps|bodyweight|b|c
+Affondi indietro al multipower|quadriceps|machine|b|c
+Affondi indietro alternati con kettlebell|quadriceps|kettlebell|b|c
+Affondi indietro con bilanciere|quadriceps|barbell|i|c
+Affondi indietro con manubri|quadriceps|dumbbell|b|c
+Affondi indietro da step con manubri|glutes|dumbbell|i|c
+Affondi laterali|quadriceps|bodyweight|b|c
+Affondi statici con bilanciere|quadriceps|barbell|i|c
+Affondi trasversali con manubri|quadriceps|dumbbell|i|c
+Alzate frontali con manubri|shoulders|dumbbell|b|i
+Alzate laterali ai cavi|shoulders|cable|b|i
+Alzate laterali ai cavi incrociati|side_delt|cable|b|i
+Alzate laterali alla macchina|side_delt|machine|b|i
+Alzate laterali con manubri|shoulders|dumbbell|b|i
+Alzate laterali da seduti|shoulders|dumbbell|b|i
+Alzate posteriori ai cavi incrociati|shoulders|cable|b|i
+Alzate posteriori con manubri|rhomboids|dumbbell|b|i
+Alzate posteriori su panca inclinata|shoulders|dumbbell|b|i
+Arnold press|shoulders|dumbbell|i|c
+Arnold press in piedi|shoulders|dumbbell|i|c
+Cable lift up|obliques|cable|i|i
+Cable low to high|obliques|cable|i|i
+Calcio in abduzione|abductors|bodyweight|b|i
+Calf alla pressa|calves|machine|b|i
+Calf in piedi|calves|bodyweight|b|i
+Calf raise con manubri|calves|dumbbell|b|i
+Calf raise in piedi con bilanciere|calves|barbell|i|i
+Calf seduto|calves|machine|b|i
+Calf seduto alla pressa|calves|machine|b|i
+Chest press ai cavi in piedi|chest|cable|i|c
+Chest press alla macchina da seduti|chest|machine|b|c
+Chopper con manubrio|abs|dumbbell|i|i
+Contrazione glutei alla leg curl|glutes|machine|b|i
+Croci ai cavi alti|chest|cable|i|i
+Croci ai cavi dall'alto verso il basso|lower_chest|cable|i|i
+Croci con manubri su panca inclinata|chest|dumbbell|b|i
+Croci con manubri su panca piana|chest|dumbbell|b|i
+Curl a martello con manubri|biceps|dumbbell|b|i
+Curl a un braccio al cavo alto|biceps|cable|i|i
+Curl al cavo con barra dritta|biceps|cable|b|i
+Curl alla panca Scott con barra EZ|biceps|barbell|i|i
+Curl con barra EZ|biceps|barbell|b|i
+Curl con bilanciere|biceps|barbell|b|i
+Curl con bilanciere presa stretta|biceps|barbell|i|i
+Curl con manubri|biceps|dumbbell|b|i
+Curl con manubri alternato|biceps|dumbbell|b|i
+Curl di concentrazione|biceps|dumbbell|b|i
+Curl di concentrazione ai cavi in piedi|biceps|cable|i|i
+Curl su panca inclinata con manubri|biceps|dumbbell|i|i
+Dip alle parallele|triceps|bodyweight|i|c
+Dip alle parallele per il petto (busto inclinato in avanti)|chest|bodyweight|i|c
+Dip per tricipiti alla macchina|triceps|machine|b|i
+Dip su panca per tricipiti|triceps|bodyweight|b|i
+Estensione per tricipiti a un braccio sopra la testa in piedi|triceps|dumbbell|b|i
+Estensioni con bilanciere in piedi dal petto|triceps|barbell|i|i
+Estensioni per tricipiti con manubrio da seduti|triceps|dumbbell|b|i
+Estensioni per tricipiti sopra la testa ai cavi|triceps|cable|i|i
+Face pull ai cavi|traps|cable|b|i
+Fire hydrant|glutes|bodyweight|b|i
+French press con barra EZ|triceps|barbell|i|i
+French press con manubri|triceps|dumbbell|i|i
+Frog pumps|glutes|bodyweight|b|i
+Front squat con bilanciere|quadriceps|barbell|a|c
+Glute drive|glutes|machine|b|c
+Goblet squat|quadriceps|dumbbell|b|c
+Gorilla row|lats|dumbbell|i|c
+Hack squat alla macchina|quadriceps|machine|i|c
+Hack squat con piedi stretti|quadriceps|machine|i|c
+Hammer curl con manubri|biceps|dumbbell|b|i
+Hip hinge con manubri|quadriceps|dumbbell|b|c
+Hip thrust|glutes|barbell|i|c
+Hip thrust a una gamba|glutes|bodyweight|i|c
+Hip thrust alla pressa|glutes|machine|i|c
+Hip thrust B-stance con manubrio|glutes|dumbbell|i|c
+Hip thrust con bilanciere|glutes|barbell|i|c
+Iperestensioni (focus glutei)|glutes|machine|b|i
+Iperestensioni inverse|glutes|bodyweight|i|i
+Jefferson squat|quadriceps|barbell|a|c
+KAS hip thrust|glutes|barbell|i|c
+Kettlebell swing|glutes|kettlebell|i|c
+Landmine press a un braccio|shoulders|barbell|i|c
+Lat machine|lats|cable|b|c
+Lat machine a presa stretta|lats|cable|b|c
+Lat machine a un braccio|lats|cable|i|c
+Lat machine incrociata ai cavi|lats|cable|i|c
+Lat machine presa larga|lats|cable|b|c
+Leg curl alternato a terra|hamstrings|bodyweight|b|i
+Leg curl con manubrio|hamstrings|dumbbell|i|i
+Leg curl da sdraiati|hamstrings|machine|b|i
+Leg curl da seduto alla macchina|quadriceps|machine|b|i
+Leg curl sdraiato|hamstrings|machine|b|i
+Leg curl sdraiato alla macchina|quadriceps|machine|b|i
+Leg curl seduto|hamstrings|machine|b|i
+Leg extension|quadriceps|machine|b|i
+Leg extension alla macchina|quadriceps|machine|b|i
+Leg press|quadriceps|machine|b|c
+Leg press a piedi larghi|glutes|machine|b|c
+Leg press a una gamba|quadriceps|machine|i|c
+Lento avanti con manubri|shoulders|dumbbell|b|c
+Lento avanti con manubrio a un braccio|shoulders|dumbbell|i|c
+Lento dietro la nuca da seduti|shoulders|barbell|a|c
+Marcia con bilanciere|quadriceps|barbell|i|i
+Marcia con manubri|glutes|dumbbell|b|i
+Marcia nel ponte glutei|glutes|bodyweight|b|i
+Meadows row|lats|barbell|i|c
+Military press con bilanciere|shoulders|barbell|i|c
+Military press con kettlebell|shoulders|kettlebell|i|c
+Military press con manubri in piedi|shoulders|dumbbell|b|c
+Military press da seduti al multipower|shoulders|machine|i|c
+Pallof press in piedi|abs|cable|b|i
+Panca declinata con manubri|chest|dumbbell|i|c
+Panca inclinata con bilanciere|chest|barbell|i|c
+Panca inclinata con manubri|chest|dumbbell|i|c
+Panca inclinata con manubri a contatto|chest|dumbbell|i|c
+Panca piana al multipower|chest|multipower|b|c
+Panca piana con bilanciere|chest|barbell|i|c
+Panca piana con bilanciere presa stretta|triceps|barbell|i|c
+Panca piana con manubri|chest|dumbbell|b|c
+Panca piana con manubri a presa neutra|chest|dumbbell|b|c
+Panca piana con manubri a presa stretta|triceps|dumbbell|i|c
+Panca piana con presa larga|chest|barbell|i|c
+Panca piana con presa stretta|triceps|barbell|i|c
+Panca Scott alla macchina|biceps|machine|b|i
+Passo indietro in diagonale con manubri|quadriceps|dumbbell|i|c
+Pec deck (croci alla macchina)|chest|machine|b|i
+Pec deck alla macchina|chest|machine|b|i
+Pendlay row|lats|barbell|i|c
+Pendulum squat|quadriceps|machine|i|c
+Piegamenti sulle braccia|chest|bodyweight|b|c
+Pike push-up|shoulders|bodyweight|i|c
+Ponte glutei|glutes|bodyweight|b|i
+Ponte glutei a rana con bilanciere su panca|glutes|barbell|i|c
+Ponte glutei a una gamba|glutes|bodyweight|b|i
+Ponte glutei con bilanciere|glutes|barbell|i|c
+Ponte per glutei con marcia|glutes|bodyweight|b|i
+Pressa con piedi alti e larghi|glutes|machine|i|c
+Pressa con piedi stretti|quadriceps|machine|b|c
+Pressa orizzontale|quadriceps|machine|b|c
+Pulldown a braccia tese ai cavi|lats|cable|i|i
+Pulldown a braccio teso al cavo a un braccio|lats|cable|b|i
+Pulley basso|lats|cable|b|c
+Pulley basso con presa larga|lats|cable|i|c
+Pulley seduto alla macchina|lats|machine|b|c
+Pullover con manubrio|lats|dumbbell|i|i
+Push-up|chest|bodyweight|b|c
+Push-up a diamante|triceps|bodyweight|i|c
+Push-up con mani rialzate|chest|bodyweight|b|i
+Push-up declinato|chest|bodyweight|i|c
+Push-up inclinato|chest|bodyweight|b|c
+Push-up inclinato con manubri|chest|dumbbell|i|c
+Push-up presa larga|chest|bodyweight|b|c
+Push-up sulle ginocchia|chest|bodyweight|b|c
+Pushdown ai cavi con barra a V|triceps|cable|b|i
+Pushdown ai cavi con barra dritta|triceps|cable|b|i
+Pushdown ai cavi con corda|triceps|cable|b|i
+Rematore a un braccio con manubrio|lats|dumbbell|b|c
+Rematore ai cavi in piedi|lats|cable|i|c
+Rematore al T-bar|lats|barbell|i|c
+Rematore alla macchina|lats|machine|b|c
+Rematore alla macchina con sostegno al petto|lats|machine|b|c
+Rematore alla macchina da seduti|lats|cable|b|c
+Rematore con bilanciere|lats|barbell|i|c
+Rematore con manubri|lats|dumbbell|i|c
+Rematore con manubri su panca inclinata|lats|dumbbell|b|c
+Rematore inverso|lats|bodyweight|b|c
+Rematore inverso al multipower|lats|multipower|b|c
+Renegade row|lats|dumbbell|a|c
+Reverse fly ai cavi|rear_delt|cable|b|i
+Reverse fly alla macchina|shoulders|machine|b|i
+Reverse fly alla pec deck|shoulders|machine|b|i
+Reverse hack squat|glutes|machine|i|c
+Salita sul box con manubri|quadriceps|dumbbell|b|c
+Scrollate con manubri|traps|dumbbell|b|i
+Shoulder press alla macchina|shoulders|machine|b|c
+Shoulder press alla macchina da seduti|shoulders|machine|b|c
+Shrug con bilanciere|traps|barbell|b|i
+Sissy squat con landmine|quadriceps|barbell|i|i
+Spider curl|biceps|dumbbell|i|i
+Split squat al multipower|quadriceps|machine|b|c
+Squat a corpo libero|quadriceps|bodyweight|b|c
+Squat a V in landmine|quadriceps|barbell|i|c
+Squat al multipower|quadriceps|machine|b|c
+Squat alla macchina guidata|quadriceps|machine|b|c
+Squat alla panca con bilanciere|quadriceps|barbell|b|c
+Squat B-stance al multipower|glutes|machine|i|c
+Squat bulgaro|quadriceps|bodyweight|i|c
+Squat bulgaro con bilanciere|quadriceps|barbell|a|c
+Squat bulgaro con manubri|quadriceps|dumbbell|i|c
+Squat con bilanciere|quadriceps|barbell|i|c
+Squat con landmine|quadriceps|barbell|b|c
+Squat con manubri lungo i fianchi|quadriceps|dumbbell|i|c
+Squat con seduta sul box|glutes|barbell|i|c
+Squat profondo con kettlebell|quadriceps|kettlebell|b|c
+Squat sumo|quadriceps|bodyweight|b|c
+Stacco a gambe tese alla macchina|quadriceps|machine|i|c
+Stacco a gambe tese con landmine|hamstrings|barbell|i|c
+Stacco a gambe tese con manubri|hamstrings|dumbbell|i|c
+Stacco a una gamba al multipower|hamstrings|multipower|i|c
+Stacco a una gamba con manubrio|hamstrings|dumbbell|i|c
+Stacco B-stance con manubri|hamstrings|dumbbell|i|c
+Stacco con bilanciere in landmine|glutes|barbell|i|c
+Stacco con trap bar|glutes|barbell|i|c
+Stacco da terra con bilanciere|glutes|barbell|i|c
+Stacco rumeno a una gamba con manubri|hamstrings|dumbbell|i|c
+Stacco rumeno con bilanciere|quadriceps|barbell|i|c
+Stacco rumeno con manubri|hamstrings|dumbbell|b|c
+Stacco sumo con bilanciere|glutes|barbell|i|c
+Stacco sumo con manubrio|quadriceps|dumbbell|b|c
+Step indietro su step con manubri|quadriceps|dumbbell|b|c
+Step-up|quadriceps|bodyweight|b|c
+Step-up a una gamba con manubri|quadriceps|dumbbell|i|c
+Step-up con manubri|quadriceps|dumbbell|i|c
+Svend press|chest|bodyweight|b|i
+T-bar row|lats|barbell|i|c
+Tate press|triceps|dumbbell|i|i
+Thruster con manubri|quadriceps|dumbbell|i|c
+Tirata al cavo|lats|cable|b|c
+Tirate al mento ai cavi|shoulders|cable|b|i
+Tirate al mento con bilanciere|shoulders|barbell|i|i
+Tirate al mento con manubri|shoulders|dumbbell|b|i
+Trazioni alla sbarra|lats|bodyweight|i|c
+Trazioni alla sbarra a presa supina|lats|bodyweight|i|c
+Trazioni alla sbarra presa larga|lats|bodyweight|a|c
+Trazioni assistite|lats|machine|b|c
+Trazioni negative|lats|bodyweight|i|c
+Waiter curl con manubrio|biceps|dumbbell|b|i
+Wood chop ai cavi|obliques|cable|i|i
+Yates row|lats|barbell|i|c
+Zercher squat|quadriceps|barbell|a|c
+Zottman curl|biceps|dumbbell|i|i
+Crunch|abs|bodyweight|b|i
+Crunch ai cavi|abs|cable|i|i
+Plank|abs|bodyweight|b|i
+Russian twist|abs|bodyweight|b|i
+Sollevamento gambe alla sbarra|abs|bodyweight|i|i
+Sollevamento gambe da sdraiati|abs|bodyweight|b|i

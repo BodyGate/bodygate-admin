@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Copy, Link2, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Link2, Plus, Repeat, Trash2 } from "lucide-react";
 import {
   BGButton,
   BGCard,
@@ -19,6 +19,7 @@ import {
   BGStatusBadge,
   BGTextarea,
 } from "@/components/bodygate-ui";
+import { alternativesFor } from "../../lib/training/draftGenerator";
 import {
   EXERCISE_KINDS,
   LEVELS,
@@ -36,6 +37,7 @@ import {
   removeDay,
   removeExercise,
   renameDay,
+  replaceExercise,
   summarize,
   toPayload,
   updateExercise,
@@ -46,7 +48,9 @@ import {
   type CatalogExercise,
   type ValidationIssue,
 } from "../../lib/training/programModel";
+import DraftGeneratorPanel from "./DraftGeneratorPanel";
 import ExerciseThumb from "./ExerciseThumb";
+import ProgramAnalysis from "./ProgramAnalysis";
 import styles from "./training-ui.module.css";
 
 type Props = {
@@ -164,23 +168,46 @@ function IconButton({ label, onClick, disabled, active, danger, children }: { la
   );
 }
 
+function SwapPanel({ name, alternatives, onPick }: { name: string; alternatives: CatalogExercise[]; onPick: (alternative: CatalogExercise) => void }) {
+  return (
+    <div className={styles.swapPanel} role="group" aria-label={`Alternative a ${name}`}>
+      <span className={styles.swapTitle}>Sostituisci con (stesso muscolo e stesso tipo; serie e ripetizioni restano):</span>
+      {alternatives.length === 0 ? (
+        <span className={styles.swapEmpty}>Nessuna alternativa trovata: scegli un esercizio dal catalogo e rimuovi questo.</span>
+      ) : (
+        <div className={styles.swapList}>
+          {alternatives.map((alternative) => (
+            <button key={alternative.id} type="button" className={styles.chip} onClick={() => onPick(alternative)}>{alternative.name}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ExerciseRow({
   exercise,
   index,
   total,
   invalid,
+  getAlternatives,
   onChange,
   onMove,
   onRemove,
+  onSwap,
 }: {
   exercise: BuilderExercise;
   index: number;
   total: number;
   invalid: boolean;
+  /** Esercizi che possono prendere il posto di questo (stesso gruppo e stessa meccanica): calcolati solo quando il pannello è aperto. */
+  getAlternatives: () => CatalogExercise[];
   onChange: (patch: Partial<Omit<BuilderExercise, "key" | "exercise_id" | "name">>) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  onSwap: (replacement: CatalogExercise) => void;
 }) {
+  const [swapOpen, setSwapOpen] = useState(false);
   const isLast = index === total - 1;
   const linked = exercise.superset_with_next && !isLast;
   return (
@@ -222,12 +249,16 @@ function ExerciseRow({
           <IconButton label="Sposta su" onClick={() => onMove(-1)} disabled={index === 0}><ArrowUp /></IconButton>
           <IconButton label="Sposta giù" onClick={() => onMove(1)} disabled={isLast}><ArrowDown /></IconButton>
           <IconButton label="Superset con l'esercizio successivo" onClick={() => onChange({ superset_with_next: !exercise.superset_with_next })} disabled={isLast} active={linked}><Link2 /></IconButton>
+          <IconButton label={`Sostituisci ${exercise.name}`} onClick={() => setSwapOpen((open) => !open)} active={swapOpen}><Repeat /></IconButton>
           <IconButton label={`Rimuovi ${exercise.name}`} onClick={onRemove} danger><Trash2 /></IconButton>
         </div>
         <div className={styles.exNotes}>
           <BGInput compact="sm" value={exercise.notes} onChange={(e) => onChange({ notes: e.target.value })} aria-label={`Note, ${exercise.name}`} maxLength={LIMITS.maxNotes} placeholder="Note tecniche per il cliente (facoltative)" />
         </div>
         {linked ? <div className={styles.supersetTag}>Superset con l&apos;esercizio successivo</div> : null}
+        {swapOpen ? (
+          <SwapPanel name={exercise.name} alternatives={getAlternatives()} onPick={(alternative) => { onSwap(alternative); setSwapOpen(false); }} />
+        ) : null}
       </div>
     </div>
   );
@@ -248,6 +279,10 @@ function DayCard({
   onExerciseChange,
   onExerciseMove,
   onExerciseRemove,
+  onExerciseSwap,
+  catalog,
+  level,
+  usedIds,
 }: {
   day: BuilderDay;
   index: number;
@@ -263,7 +298,12 @@ function DayCard({
   onExerciseChange: (exerciseKey: string, patch: Partial<Omit<BuilderExercise, "key" | "exercise_id" | "name">>) => void;
   onExerciseMove: (exerciseKey: string, direction: -1 | 1) => void;
   onExerciseRemove: (exerciseKey: string) => void;
+  onExerciseSwap: (exerciseKey: string, replacement: CatalogExercise) => void;
+  catalog: CatalogExercise[];
+  level: BuilderProgram["level"];
+  usedIds: ReadonlySet<string>;
 }) {
+  const byId = useMemo(() => new Map(catalog.map((item) => [item.id, item])), [catalog]);
   return (
     <section className={`${styles.day} ${active ? styles.dayActive : ""} ${invalid ? styles.dayInvalid : ""}`.trim()} onFocusCapture={onActivate} onClick={onActivate} data-day={day.key}>
       <div className={styles.dayHead}>
@@ -293,9 +333,14 @@ function DayCard({
                 index={exerciseIndex}
                 total={day.exercises.length}
                 invalid={invalidExercises.has(exercise.key)}
+                getAlternatives={() => {
+                  const current = byId.get(exercise.exercise_id);
+                  return current ? alternativesFor(catalog, current, level, usedIds) : [];
+                }}
                 onChange={(patch) => onExerciseChange(exercise.key, patch)}
                 onMove={(direction) => onExerciseMove(exercise.key, direction)}
                 onRemove={() => onExerciseRemove(exercise.key)}
+                onSwap={(replacement) => onExerciseSwap(exercise.key, replacement)}
               />
             ))}
           </>
@@ -500,6 +545,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
   }
 
   const totals = summarize(program);
+  const usedExerciseIds = new Set(program.days.flatMap((day) => day.exercises.map((e) => e.exercise_id)));
   const invalidExercises = new Set(program.days.flatMap((day) => day.exercises.filter((e) => issuePaths.has(`exercise:${e.key}`)).map((e) => e.key)));
   const customerIssue = issues.find((issue) => issue.path === "customer");
   const titleIssue = issues.find((issue) => issue.path === "title");
@@ -562,6 +608,23 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
             </div>
           </BGSection>
 
+          <DraftGeneratorPanel
+            catalog={catalog}
+            level={program.level}
+            hasExercises={totals.exercises > 0}
+            onLevelChange={(level) => change((current) => ({ ...current, level }))}
+            onApply={(draft) => {
+              change((current) => ({
+                ...current,
+                days: draft.days,
+                level: draft.level,
+                goal: current.goal.trim() ? current.goal : draft.goalLabel,
+                description: draft.notes.slice(0, LIMITS.maxDescription),
+              }));
+              setActiveDayKey(draft.days[0]?.key ?? "");
+            }}
+          />
+
           {program.days.map((day, index) => (
             <DayCard
               key={day.key}
@@ -584,8 +647,14 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
               onExerciseChange={(exerciseKey, patch) => change((current) => updateExercise(current, day.key, exerciseKey, patch))}
               onExerciseMove={(exerciseKey, direction) => change((current) => moveExercise(current, day.key, exerciseKey, direction))}
               onExerciseRemove={(exerciseKey) => change((current) => removeExercise(current, day.key, exerciseKey))}
+              onExerciseSwap={(exerciseKey, replacement) => change((current) => replaceExercise(current, day.key, exerciseKey, replacement))}
+              catalog={catalog}
+              level={program.level}
+              usedIds={usedExerciseIds}
             />
           ))}
+
+          <ProgramAnalysis program={program} catalog={catalog} />
 
           <BGButton
             variant="secondary"
