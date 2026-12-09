@@ -120,7 +120,8 @@
   .toolbar {
     display: none;
   }
-  :global(@page) {
-    margin: 14mm;
-  }
+}
+
+@page {
+  margin: 14mm;
 }
