@@ -16,6 +16,7 @@ import {
 } from "@/components/bodygate-ui";
 import { LEVELS, MUSCLE_FILTERS, filterCatalog, formatEquipment, formatMuscles, type CatalogExercise } from "../../lib/training/programModel";
 import ProgramBuilder from "./ProgramBuilder";
+import AtlasImport from "./AtlasImport";
 import ExerciseThumb from "./ExerciseThumb";
 import TrainingNav from "./TrainingNav";
 import styles from "./training-ui.module.css";
@@ -145,7 +146,7 @@ function TrainingBrowser({ view, exerciseId }: { view: Exclude<TrainingView, "bu
       {view === "dashboard" && <Dashboard data={data} />}
       {view === "clients" && <Clients customers={data.customers} programs={data.programs} />}
       {view === "programs" && <Programs programs={data.programs} onToggle={toggle} />}
-      {view === "library" && <Library exercises={data.exercises} onToggle={toggle} />}
+      {view === "library" && <Library exercises={data.exercises} onToggle={toggle} onReload={load} />}
       {view === "exercise" && <ExerciseDetail exercise={data.exercises.find((item) => item.id === exerciseId)} loading={loading} />}
       {view === "sessions" && <Sessions sessions={data.sessions} />}
     </div>
@@ -277,7 +278,7 @@ function Programs({ programs, onToggle }: { programs: Program[]; onToggle: (tabl
   );
 }
 
-function Library({ exercises, onToggle }: { exercises: Exercise[]; onToggle: (table: "exercises", id: string, isActive: boolean) => void }) {
+function Library({ exercises, onToggle, onReload }: { exercises: Exercise[]; onToggle: (table: "exercises", id: string, isActive: boolean) => void; onReload: () => void }) {
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -286,6 +287,7 @@ function Library({ exercises, onToggle }: { exercises: Exercise[]; onToggle: (ta
   const visible = filtered.slice(0, 80);
   return (
     <BGSection title="Catalogo" description={`${filtered.length} esercizi`}>
+      <AtlasImport onDone={onReload} />
       <div className={styles.toolbar}>
         <div className={styles.toolbarSearch}>
           <BGInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca esercizio, muscolo o attrezzo…" aria-label="Cerca esercizio" />
