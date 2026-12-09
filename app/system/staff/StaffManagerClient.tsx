@@ -38,11 +38,35 @@ export default function StaffManagerClient() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [roleId, setRoleId] = useState("");
+  const [creatingLoginId, setCreatingLoginId] = useState<string | null>(null);
+  const [newLogin, setNewLogin] = useState<{ fullName: string; email: string; password: string } | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   const activeStaff = useMemo(
     () => staff.filter((user) => user.is_active).length,
     [staff]
   );
+
+  async function createLogin(user: { id: string; full_name: string; email: string }) {
+    if (!window.confirm(`Creare l'accesso per ${user.full_name}? Verra' generata una password temporanea da consegnare a lui/lei.`)) return;
+    setCreatingLoginId(user.id);
+    setLoginError(null);
+    setNewLogin(null);
+    try {
+      const res = await fetch("/api/staff/create-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staff_user_id: user.id }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) throw new Error(data?.error || "Impossibile creare l'accesso.");
+      setNewLogin({ fullName: data.full_name, email: data.email, password: data.temporary_password });
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "Impossibile creare l'accesso.");
+    } finally {
+      setCreatingLoginId(null);
+    }
+  }
 
   async function loadData() {
     setLoading(true);
@@ -292,6 +316,33 @@ export default function StaffManagerClient() {
             </div>
           ) : null}
 
+          {loginError ? (
+            <div style={styles.fallbackBox} role="alert">
+              <strong style={styles.fallbackTitle}>Accesso non creato</strong>
+              <p style={styles.fallbackText}>{loginError}</p>
+            </div>
+          ) : null}
+
+          {newLogin ? (
+            <div style={styles.fallbackBox} role="status">
+              <strong style={styles.fallbackTitle}>Accesso creato per {newLogin.fullName}</strong>
+              <p style={styles.fallbackText}>
+                Email: <code>{newLogin.email}</code> · Password temporanea: <code>{newLogin.password}</code>
+              </p>
+              <p style={styles.fallbackText}>
+                Questa password e&apos; mostrata una sola volta: consegnala di persona e chiedi di cambiarla subito da Password (menu in basso a sinistra).
+              </p>
+              <div style={styles.fallbackActions}>
+                <button type="button" style={styles.secondaryButton} onClick={() => { void navigator.clipboard?.writeText(newLogin.password).catch(() => null); }}>
+                  Copia password
+                </button>
+                <button type="button" style={styles.secondaryButton} onClick={() => setNewLogin(null)}>
+                  Nascondi
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           {loading ? (
             <p style={styles.muted}>Caricamento staff...</p>
           ) : staff.length === 0 ? (
@@ -356,6 +407,14 @@ export default function StaffManagerClient() {
                             }
                           >
                             {user.is_active ? "Disattiva" : "Attiva"}
+                          </button>
+
+                          <button
+                            style={styles.secondaryButton}
+                            disabled={creatingLoginId === user.id}
+                            onClick={() => void createLogin(user)}
+                          >
+                            {creatingLoginId === user.id ? "Creazione..." : "Crea accesso"}
                           </button>
 
                           <button
