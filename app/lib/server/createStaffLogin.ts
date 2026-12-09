@@ -18,9 +18,10 @@ export type StaffRecord = { id: string; email: string; full_name: string | null;
 
 export type LoginStore = {
   getStaff(staffUserId: string): Promise<StaffRecord | null>;
-  loginExists(email: string): Promise<boolean>;
+  findLogin(email: string): Promise<{ id: string } | null>;
   insertLogin(input: { email: string; passwordHash: string; role: string }): Promise<{ id: string }>;
-  audit(input: { entityId: string; actorEmail: string; targetEmail: string; role: string }): Promise<void>;
+  updateLogin(input: { id: string; passwordHash: string; role: string }): Promise<void>;
+  audit(input: { entityId: string; action: "login_created" | "password_reset"; actorEmail: string; targetEmail: string; role: string }): Promise<void>;
 };
 
 export type CreateLoginDeps = {
@@ -30,13 +31,14 @@ export type CreateLoginDeps = {
 };
 
 export type CreateLoginResult =
-  | { ok: true; email: string; fullName: string; role: string; temporaryPassword: string }
+  | { ok: true; created: boolean; email: string; fullName: string; role: string; temporaryPassword: string }
   | { ok: false; status: 400 | 403 | 404 | 409; error: string };
 
 /**
  * Crea l'accesso per un utente staff gia' registrato. Solo un amministratore puo' farlo (`actor.isAdmin`):
  * altrimenti chi gestisce lo staff potrebbe darsi una password su un account con piu' poteri.
- * Il ruolo del login viene SEMPRE dal ruolo dello staff, mai dalla richiesta. Non sovrascrive un accesso esistente.
+ * Il ruolo del login viene SEMPRE dal ruolo dello staff, mai dalla richiesta.
+ * Se l'accesso esiste gia', la password viene reimpostata (la vecchia smette di funzionare) e l'accesso risulta attivo.
  * La password temporanea e' restituita una volta sola e non viene mai scritta in chiaro (ne' nel log, ne' nell'audit).
  */
 export async function createStaffLogin(
@@ -53,7 +55,7 @@ export async function createStaffLogin(
 
   const email = staff.email.trim().toLowerCase();
   if (!email) return { ok: false, status: 400, error: "L'utente staff non ha un indirizzo email." };
-  if (await deps.store.loginExists(email)) return { ok: false, status: 409, error: "Questo utente ha gia' un accesso." };
+  const existing = await deps.store.findLogin(email);
 
   // La password generata deve rispettare gli stessi criteri richiesti agli utenti; si rigenera se per caso non li rispetta.
   let temporaryPassword = generateTemporaryPassword(deps.randomInt);
@@ -65,8 +67,20 @@ export async function createStaffLogin(
   }
 
   const passwordHash = await deps.hash(temporaryPassword);
-  const created = await deps.store.insertLogin({ email, passwordHash, role: staff.role_key });
-  await deps.store.audit({ entityId: created.id, actorEmail: input.actor.email, targetEmail: email, role: staff.role_key });
+  let entityId: string;
+  if (existing) {
+    await deps.store.updateLogin({ id: existing.id, passwordHash, role: staff.role_key });
+    entityId = existing.id;
+  } else {
+    entityId = (await deps.store.insertLogin({ email, passwordHash, role: staff.role_key })).id;
+  }
+  await deps.store.audit({
+    entityId,
+    action: existing ? "password_reset" : "login_created",
+    actorEmail: input.actor.email,
+    targetEmail: email,
+    role: staff.role_key,
+  });
 
-  return { ok: true, email, fullName: staff.full_name ?? email, role: staff.role_key, temporaryPassword };
+  return { ok: true, created: !existing, email, fullName: staff.full_name ?? email, role: staff.role_key, temporaryPassword };
 }
