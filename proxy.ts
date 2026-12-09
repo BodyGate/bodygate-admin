@@ -5,6 +5,11 @@ import {
   SESSION_COOKIE_NAME,
   verifySessionToken,
 } from "./app/lib/auth/session";
+import {
+  TRAINING_HOME_PATH,
+  isPathAllowedForTrainingOnly,
+  isTrainingOnlyRole,
+} from "./app/lib/auth/roleScopes";
 
 const publicExactPaths = new Set([
   "/login",
@@ -226,6 +231,20 @@ export async function proxy(request: NextRequest) {
 
   if (!activeUser) {
     return unauthorized(request);
+  }
+
+  // Gli istruttori usano solo il Training: qualsiasi altra pagina li riporta
+  // li', qualsiasi altra API risponde 403, anche se la route non controlla i
+  // permessi da sola.
+  if (isTrainingOnlyRole(claims.role) && !isPathAllowedForTrainingOnly(pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { ok: false, error: "Accesso riservato al Training." },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.redirect(new URL(TRAINING_HOME_PATH, request.url));
   }
 
   return NextResponse.next();

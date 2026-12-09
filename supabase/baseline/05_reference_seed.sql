@@ -51,12 +51,8 @@ with matrix(role_key, permission_key) as (
     ('reception','manage_training'),('reception','view_access_logs'),('reception','view_analytics'),
     ('reception','view_courses'),('reception','view_customers'),('reception','view_dashboard'),
     ('reception','view_notifications'),('reception','view_payments'),
-    -- trainer: 13 permessi (tutti tranne manage_courses e manage_course_bookings)
-    ('trainer','edit_customers'),('trainer','manage_access'),('trainer','manage_modules'),
-    ('trainer','manage_payments'),('trainer','manage_staff'),('trainer','manage_training'),
-    ('trainer','view_access_logs'),('trainer','view_analytics'),('trainer','view_courses'),
-    ('trainer','view_customers'),('trainer','view_dashboard'),('trainer','view_notifications'),
-    ('trainer','view_payments')
+    -- trainer: solo Training (gli istruttori non usano altro di BodyGate)
+    ('trainer','manage_training')
 )
 insert into public.staff_role_permissions (role_id, permission_id)
 select r.id, p.id
