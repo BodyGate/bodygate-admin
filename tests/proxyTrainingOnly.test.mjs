@@ -1,6 +1,7 @@
 // Prova end-to-end del proxy reale (proxy.ts) con sessioni firmate vere e il database simulato:
 // l'istruttore resta confinato al Training, gli altri ruoli no. "next/server" e' sostituito da un finto minimo.
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,9 +14,10 @@ let createSessionToken;
 let SESSION_COOKIE_NAME;
 
 before(async () => {
-  process.env.BODYGATE_SESSION_SECRET = "test-secret-only-for-this-test-0123456789abcdef";
+  // Valori casuali generati a ogni esecuzione: nessun segreto scritto nel file.
+  process.env.BODYGATE_SESSION_SECRET = randomBytes(32).toString("hex");
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key-not-real";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = randomBytes(32).toString("hex");
 
   const dir = mkdtempSync(join(tmpdir(), "bodygate-proxy-"));
   mkdirSync(join(dir, "app/lib/auth"), { recursive: true });
