@@ -221,33 +221,35 @@ function ExerciseRow({
             {exercise.muscle ? <span>{exercise.muscle}</span> : null}
           </div>
         </div>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Serie</span>
-          <BGInput compact="sm" inputMode="numeric" value={exercise.sets} onChange={(e) => onChange({ sets: e.target.value })} aria-label={`Serie, ${exercise.name}`} maxLength={5} />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Ripetizioni</span>
-          <BGInput compact="sm" value={exercise.reps} onChange={(e) => onChange({ reps: e.target.value })} aria-label={`Ripetizioni, ${exercise.name}`} maxLength={LIMITS.maxReps} placeholder="8-10" />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Recupero (s)</span>
-          <BGInput compact="sm" inputMode="numeric" value={exercise.rest_seconds} onChange={(e) => onChange({ rest_seconds: e.target.value })} aria-label={`Recupero in secondi, ${exercise.name}`} maxLength={4} />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>RIR</span>
-          <BGInput compact="sm" value={exercise.rir} onChange={(e) => onChange({ rir: e.target.value })} aria-label={`RIR, ${exercise.name}`} maxLength={LIMITS.maxRir} />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Carico</span>
-          <BGInput compact="sm" value={exercise.target_load} onChange={(e) => onChange({ target_load: e.target.value })} aria-label={`Carico, ${exercise.name}`} maxLength={LIMITS.maxLoad} placeholder="kg" />
-        </label>
-        <label className={`${styles.exCell} ${styles.exCellWide}`}>
-          <span className={styles.exCellLabel}>Tipo</span>
-          <BGSelect value={exercise.kind} onChange={(e) => onChange({ kind: e.target.value as BuilderExercise["kind"] })} aria-label={`Tipo, ${exercise.name}`}>
-            <option value="">—</option>
-            {EXERCISE_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
-          </BGSelect>
-        </label>
+        <div className={styles.exFields}>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Serie</span>
+            <BGInput compact="sm" inputMode="numeric" value={exercise.sets} onChange={(e) => onChange({ sets: e.target.value })} aria-label={`Serie, ${exercise.name}`} maxLength={5} />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Ripetizioni</span>
+            <BGInput compact="sm" value={exercise.reps} onChange={(e) => onChange({ reps: e.target.value })} aria-label={`Ripetizioni, ${exercise.name}`} maxLength={LIMITS.maxReps} placeholder="8-10" />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Recupero (s)</span>
+            <BGInput compact="sm" inputMode="numeric" value={exercise.rest_seconds} onChange={(e) => onChange({ rest_seconds: e.target.value })} aria-label={`Recupero in secondi, ${exercise.name}`} maxLength={4} />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>RIR</span>
+            <BGInput compact="sm" value={exercise.rir} onChange={(e) => onChange({ rir: e.target.value })} aria-label={`RIR, ${exercise.name}`} maxLength={LIMITS.maxRir} />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Carico</span>
+            <BGInput compact="sm" value={exercise.target_load} onChange={(e) => onChange({ target_load: e.target.value })} aria-label={`Carico, ${exercise.name}`} maxLength={LIMITS.maxLoad} placeholder="kg" />
+          </label>
+          <label className={`${styles.exCell} ${styles.exCellWide}`}>
+            <span className={styles.exCellLabel}>Tipo</span>
+            <BGSelect value={exercise.kind} onChange={(e) => onChange({ kind: e.target.value as BuilderExercise["kind"] })} aria-label={`Tipo, ${exercise.name}`}>
+              <option value="">—</option>
+              {EXERCISE_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
+            </BGSelect>
+          </label>
+        </div>
         <div className={styles.exActions}>
           <IconButton label="Sposta su" onClick={() => onMove(-1)} disabled={index === 0}><ArrowUp /></IconButton>
           <IconButton label="Sposta giù" onClick={() => onMove(1)} disabled={isLast}><ArrowDown /></IconButton>
@@ -326,9 +328,6 @@ function DayCard({
           <div className={styles.dayEmpty}>Nessun esercizio. Scegline uno dal catalogo a destra: verrà aggiunto a questo giorno.</div>
         ) : (
           <>
-            <div className={`${styles.exHeader} ${styles.exRow}`} aria-hidden="true">
-              <span>#</span><span>Esercizio</span><span>Serie</span><span>Ripetiz.</span><span>Rec. (s)</span><span>RIR</span><span>Carico</span><span>Tipo</span><span />
-            </div>
             {day.exercises.map((exercise, exerciseIndex) => (
               <ExerciseRow
                 key={exercise.key}

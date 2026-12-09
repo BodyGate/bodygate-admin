@@ -36,7 +36,9 @@ function ExerciseRow({ exercise, index }: { exercise: BuilderExercise; index: nu
         {exercise.thumbnail_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className={styles.exImg} src={exercise.thumbnail_url} alt="" />
-        ) : null}
+        ) : (
+          <span className={styles.exImgEmpty} aria-hidden="true">{exercise.name.charAt(0).toUpperCase()}</span>
+        )}
       </td>
       <td>
         <strong>{exercise.name}</strong>
