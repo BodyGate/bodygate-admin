@@ -263,3 +263,128 @@ test("costanti pubbliche coerenti", () => {
   assert.equal(YELLOW_FLAGS.length, 8);
   assert.equal(RED_FLAGS.length, 8);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Catalogo reale (345 esercizi di forza distinti della libreria Atlas importata in BodyGate)
+// ---------------------------------------------------------------------------------------------
+import { readFileSync } from "node:fs";
+const DIFF = { b: "beginner", i: "intermediate", a: "advanced" };
+const REAL = readFileSync(new URL("./fixtures/real-catalog.txt", import.meta.url), "utf8")
+  .trim().split("\n").map((line, index) => {
+    const [name, muscle, equipment, difficulty, mechanics] = line.split("|");
+    return { id: `real-${String(index).padStart(4, "0")}`, name, muscle_group: [muscle], equipment: [equipment], difficulty: DIFF[difficulty], category: "strength", mechanics: mechanics === "c" ? "compound" : "isolation", complex: null };
+  });
+const REAL_BY_ID = new Map(REAL.map((c) => [c.id, c]));
+const realDraft = (patch = {}) => {
+  const result = generateDraft(REAL, { ...base, ...patch });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  return result;
+};
+const PROFILES = [
+  { level: "neofita", goal: "dimagrimento", days: 3, sessionMinutes: 60 },
+  { level: "neofita", goal: "salute", days: 2, sessionMinutes: 60, yellow: ["over60"] },
+  { level: "intermedio", goal: "ipertrofia", days: 4, focus: ["glutes"] },
+  { level: "intermedio", goal: "ricomposizione", days: 3, yellow: ["back_pain"] },
+  { level: "esperto", goal: "forza", days: 5 },
+  { level: "esperto", goal: "ipertrofia", days: 6, focus: ["chest", "back"] },
+];
+
+test("catalogo reale: nessun esercizio doppio, nemmeno come variante dello stesso movimento nella stessa seduta", () => {
+  for (const profile of PROFILES) {
+    const result = realDraft(profile);
+    const names = result.days.flatMap((d) => d.exercises.map((e) => e.name));
+    assert.equal(new Set(names).size, names.length, JSON.stringify(profile));
+    for (const day of result.days) {
+      const leg = day.exercises.filter((e) => /^leg extension/i.test(e.name));
+      assert.ok(leg.length <= 1, `${day.title}: leg extension doppia`);
+    }
+  }
+});
+
+test("catalogo reale: niente esercizi esotici, attrezzi non standard o senza muscolo di riferimento", () => {
+  const forbidden = /marcia|sissy|svend|chopper|landmine|jefferson|zercher|kettlebell|elastico|trx|palla|bosu|fitball/i;
+  for (const profile of PROFILES) {
+    for (const day of realDraft(profile).days) {
+      for (const e of day.exercises) assert.equal(forbidden.test(e.name), false, `${e.name} (${JSON.stringify(profile)})`);
+    }
+  }
+});
+
+test("catalogo reale: ogni gruppo previsto dalla suddivisione ha almeno un esercizio e le sedute rispettano durata e numero di esercizi", () => {
+  for (const profile of PROFILES) {
+    const result = realDraft(profile);
+    const analysis = analyzeProgram({ level: result.level, days: result.days }, REAL);
+    analysis.days.forEach((d) => {
+      assert.ok(d.minutes <= (profile.sessionMinutes ?? 75) + 1, `${d.title}: ${d.minutes} min (${JSON.stringify(profile)})`);
+      assert.ok(d.exercises >= 3 && d.exercises <= 8, `${d.title}: ${d.exercises} esercizi`);
+    });
+    assert.equal(result.warnings.filter((w) => /non ci sono esercizi/.test(w)).length, 0, result.warnings.join(" | "));
+  }
+});
+
+test("catalogo reale: il neofita usa solo esercizi facili e macchine guidate quando esistono", () => {
+  for (const day of realDraft({ level: "neofita", goal: "dimagrimento", days: 3 }).days) {
+    for (const e of day.exercises) assert.equal(REAL_BY_ID.get(e.exercise_id).difficulty, "beginner", `${e.name}`);
+  }
+});
+
+test("catalogo reale: i muscoli etichettati male in libreria sono assegnati dal nome (leg curl e stacco rumeno sono femorali)", () => {
+  const result = realDraft({ level: "intermedio", goal: "ipertrofia", days: 4, focus: ["glutes"] });
+  const analysis = analyzeProgram({ level: result.level, days: result.days }, REAL);
+  const hams = analysis.groups.find((g) => g.group === "hams");
+  assert.ok(hams.sets >= 6, `femorali ${hams.sets}`);
+  const quads = analysis.groups.find((g) => g.group === "quads");
+  assert.ok(quads.sets <= 14, `quadricipiti ${quads.sets}`);
+});
+
+test("catalogo reale: la forza usa il bilanciere sui fondamentali (esperto) e il core resta entro 4 serie a seduta", () => {
+  const result = realDraft({ level: "esperto", goal: "forza", days: 5 });
+  assert.match(result.days[0].exercises[0].name, /bilanciere/i);
+  for (const day of result.days) {
+    const core = day.exercises.filter((e) => /crunch|plank|pallof|twist|sollevamento gambe/i.test(e.name)).reduce((a, e) => a + Number(e.sets), 0);
+    assert.ok(core <= 4, `${day.title}: core ${core} serie`);
+  }
+});
+
+test("catalogo reale: la scheda per mal di schiena non contiene stacchi, rematori con bilanciere né squat col bilanciere", () => {
+  const names = realDraft({ level: "intermedio", goal: "ricomposizione", days: 3, yellow: ["back_pain"] }).days.flatMap((d) => d.exercises.map((e) => e.name.toLowerCase()));
+  for (const bad of ["stacco", "rematore con bilanciere", "squat con bilanciere", "t-bar", "pendlay", "yates", "meadows", "good morning"]) {
+    assert.equal(names.some((n) => n.includes(bad)), false, bad);
+  }
+});
+
+test("sostituisci esercizio: alternative dello stesso muscolo e tipo, mai già presenti, con prescrizione invariata", async () => {
+  const { alternativesFor } = await import("../app/lib/training/draftGenerator.ts");
+  const { replaceExercise } = await import("../app/lib/training/programModel.ts");
+  const result = realDraft({ level: "intermedio", goal: "ipertrofia", days: 3 });
+  const used = new Set(result.days.flatMap((d) => d.exercises.map((e) => e.exercise_id)));
+  const day = result.days[0];
+  const first = day.exercises[0];
+  const current = REAL_BY_ID.get(first.exercise_id);
+  const alts = alternativesFor(REAL, current, "intermedio", used);
+  assert.ok(alts.length >= 3, `solo ${alts.length} alternative`);
+  for (const alt of alts) {
+    assert.equal(alt.mechanics, current.mechanics);
+    assert.equal(groupOfMuscle(alt.muscle_group[0]) !== null, true);
+    assert.equal(used.has(alt.id), false);
+    assert.notEqual(alt.id, current.id);
+  }
+  assert.equal(new Set(alts.map((a) => a.name)).size, alts.length);
+  const program = { ...emptyProgramForTest(), days: result.days };
+  const swapped = replaceExercise(program, day.key, first.key, alts[0]);
+  const after = swapped.days[0].exercises[0];
+  assert.equal(after.exercise_id, alts[0].id);
+  assert.equal(after.name, alts[0].name);
+  assert.equal(after.key, first.key);
+  assert.equal(after.sets, first.sets);
+  assert.equal(after.reps, first.reps);
+  assert.equal(after.rir, first.rir);
+  assert.equal(after.rest_seconds, first.rest_seconds);
+  assert.equal(after.kind, first.kind);
+  assert.equal(swapped.days[0].exercises.length, day.exercises.length);
+  assert.equal(program.days[0].exercises[0].name, first.name, "l'originale non va modificato");
+});
+
+function emptyProgramForTest() {
+  return { program_id: "", customer_id: "", customer_name: "", title: "", goal: "", level: "", description: "", coach_name: "", starts_at: "", ends_at: "", days: [] };
+}

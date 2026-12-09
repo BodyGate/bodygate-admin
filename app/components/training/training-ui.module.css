@@ -262,7 +262,7 @@
 .exHeader,
 .exRow {
   display: grid;
-  grid-template-columns: 28px minmax(170px, 1fr) 60px 84px 80px 64px 84px 128px 144px;
+  grid-template-columns: 28px minmax(170px, 1fr) 60px 84px 80px 64px 84px 128px 180px;
   column-gap: 10px;
   align-items: center;
 }
@@ -610,3 +610,9 @@
 @media (max-width: 900px) {
   .analysisGrid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Sostituzione di un esercizio */
+.swapPanel { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 12px; background: var(--bg-soft); }
+.swapTitle { font-size: 12px; font-weight: 600; color: var(--muted); }
+.swapEmpty { font-size: 13px; color: var(--muted); }
+.swapList { display: flex; flex-wrap: wrap; gap: 6px; }

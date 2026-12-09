@@ -129,6 +129,9 @@ const isComplex = (value: CatalogExercise["complex"]) => value === true || value
 /** "Panca inclinata con manubri" -> "panca inclinata": serve a non scegliere due varianti dello stesso movimento. */
 function familyOf(text: string) {
   return text
+    .replace(/^scrollate/, "shrug")
+    .replace(/^pressa\b/, "leg press")
+    .replace(/^(hack squat|squat al multipower|squat alla macchina guidata)\b/, "squat guidato")
     .replace(/\b(con|alla|al|ai|a|in|da|su|per|di|del|dei)\b.*$/, "")
     .replace(/\(.*?\)/g, "")
     .trim()
@@ -137,19 +140,41 @@ function familyOf(text: string) {
     .join(" ");
 }
 
+/** Attrezzi che in sala non si danno per scontati: la bozza non li propone (l'istruttore può aggiungerli a mano). */
+const UNAVAILABLE_EQUIPMENT = new Set(["band", "trx", "med_ball", "bosu", "fitball", "battle_rope"]);
+
+/** La libreria etichetta a volte il muscolo in modo impreciso (es. un leg curl come quadricipiti): il nome vince. */
+const GROUP_BY_NAME: [RegExp, MuscleGroup][] = [
+  [/^leg curl|^stacco rumeno|^stacco a gambe tese|^stacco a una gamba|^stacco b-stance|^hip hinge|^good morning/, "hams"],
+  [/^hip thrust|^kas hip thrust|^ponte (per )?glutei|^glute drive|^kickback (ai cavi|a gamba|al cavo|con bilanciere)(?! per tricipiti)/, "glutes"],
+  [/^face pull|^alzate posteriori|^reverse fly|^tirat[ae] al mento|^alzate (laterali|frontali)/, "shoulders"],
+];
+
+/** Gruppo principale di un esercizio (il nome vince sull'etichetta del muscolo, a volte imprecisa). */
+export function groupOfExercise(exercise: Pick<CatalogExercise, "name" | "muscle_group">): MuscleGroup | null {
+  const text = strip(exercise.name);
+  return GROUP_BY_NAME.find(([re]) => re.test(text))?.[1] ?? groupOfMuscle(asList(exercise.muscle_group)[0]);
+}
+
+/** Esercizi troppo particolari o rischiosi per una bozza automatica: l'istruttore può sempre aggiungerli a mano. */
+const EXOTIC = /marcia|sissy|svend|chopper|jefferson|zercher|gorilla|renegade|thruster|tergicristallo|ab roller|ab wheel|landmine|\bkas\b|dietro la nuca|wood ?chop|cable (lift|low)|negative|a contatto|salita sul box|passo indietro|kettlebell swing|swing con|pendulum|reverse hack|contrazione|frog pump|fire hydrant|iperestensioni inverse|ponte \(|tenuta|calcio/;
+
 function toCandidate(exercise: CatalogExercise): Candidate | null {
   if (exercise.category && exercise.category !== "strength") return null;
   if (exercise.mechanics !== "compound" && exercise.mechanics !== "isolation") return null;
-  const muscles = asList(exercise.muscle_group);
-  const group = groupOfMuscle(muscles[0]);
-  if (!group) return null;
+  const equipment = asList(exercise.equipment);
+  // Senza attrezzo indicato (palla, BOSU...) o con soli attrezzi non standard: fuori.
+  if (equipment.length === 0 || equipment.every((item) => UNAVAILABLE_EQUIPMENT.has(item))) return null;
   const text = strip(exercise.name);
+  if (EXOTIC.test(text)) return null;
+  const group = groupOfExercise(exercise);
+  if (!group) return null;
   return {
     exercise,
     group,
     kind: exercise.mechanics === "compound" ? "fondamentale" : "complementare",
     text,
-    equipment: asList(exercise.equipment),
+    equipment,
     difficulty: exercise.difficulty ?? "intermediate",
     family: familyOf(text),
   };
@@ -370,7 +395,7 @@ const NEEDS: Record<MuscleGroup, { fondamentale: RegExp[]; complementare: RegExp
   core: { fondamentale: [], complementare: [/crunch|sollevamento gambe|plank/, /russian|pallof|chop|obliqu/] },
 };
 
-function scoreCandidate(c: Candidate, level: Level, preferMachines: boolean): number {
+function scoreCandidate(c: Candidate, level: Level, preferMachines: boolean, goal: Goal): number {
   let score = 0;
   const equipmentScores = c.equipment.map((item) => EQUIPMENT_SCORE[item] ?? 0);
   score += equipmentScores.length ? Math.max(...equipmentScores) : 0;
@@ -385,7 +410,8 @@ function scoreCandidate(c: Candidate, level: Level, preferMachines: boolean): nu
   // I nomi corti sono quasi sempre il movimento "pulito", senza varianti.
   score -= Math.min(c.text.length, 60) / 30;
   // Difficoltà: ammessi solo gli esercizi alla portata del livello (filtro altrove); qui si preferiscono quelli più semplici.
-  score -= (DIFFICULTY_RANK[c.difficulty] ?? 1) * 0.4;
+  score -= (DIFFICULTY_RANK[c.difficulty] ?? 1) * (level === "neofita" ? 4 : 0.4);
+  if (goal === "forza" && c.kind === "fondamentale" && c.equipment.includes("barbell") && level !== "neofita") score += 3;
   return score;
 }
 
@@ -401,7 +427,7 @@ function compare(a: { score: number; c: Candidate }, b: { score: number; c: Cand
 
 type Picked = { candidate: Candidate; sets: number };
 
-function pickExercises(pool: Candidate[], count: number, needs: RegExp[], level: Level, preferMachines: boolean, taken: Set<string>): Candidate[] {
+function pickExercises(pool: Candidate[], count: number, needs: RegExp[], level: Level, preferMachines: boolean, goal: Goal, taken: Set<string>): Candidate[] {
   const chosen: Candidate[] = [];
   const usedFamilies = new Set<string>();
   const usedEquipment = new Set<string>();
@@ -410,13 +436,14 @@ function pickExercises(pool: Candidate[], count: number, needs: RegExp[], level:
   const best = (list: Candidate[]) => {
     const ranked = list
       .map((c) => {
-        let score = scoreCandidate(c, level, preferMachines);
-        if (usedFamilies.has(c.family)) score -= 3;
+        let score = scoreCandidate(c, level, preferMachines, goal);
+        if (usedFamilies.has(c.family)) score -= 100;
         if (c.equipment.some((item) => usedEquipment.has(item))) score -= 1;
         return { score, c };
       })
       .sort(compare);
-    return ranked[0]?.c;
+    // Una variante dello stesso movimento già scelto non si propone: meglio meno esercizi e più serie.
+    return ranked[0] && ranked[0].score > -50 ? ranked[0].c : undefined;
   };
 
   const take = (candidate: Candidate | undefined) => {
@@ -487,9 +514,13 @@ export function generateDraft(catalog: CatalogExercise[], input: DraftInput): Dr
   const focus = new Set(input.focus);
   const complexAllowed = false;
 
-  const candidates = catalog
+  const seenNames = new Set<string>();
+  const candidates = [...catalog]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map(toCandidate)
     .filter((c): c is Candidate => c !== null)
+    // La libreria ha più righe con lo stesso nome: se ne tiene una sola.
+    .filter((c) => (seenNames.has(c.text) ? false : (seenNames.add(c.text), true)))
     .filter((c) => !excluded.has(c.exercise.id))
     .filter((c) => complexAllowed || !isComplex(c.exercise.complex))
     .filter((c) => (DIFFICULTY_RANK[c.difficulty] ?? 1) <= maxDifficulty(level))
@@ -511,10 +542,17 @@ export function generateDraft(catalog: CatalogExercise[], input: DraftInput): Dr
         warnings.push(`Nel catalogo non ci sono esercizi adatti per ${GROUP_LABELS[slot.group].toLowerCase()}.`);
         continue;
       }
-      const total = targetSets(slot.group, slot.role, level, input.goal, focus.has(slot.group), focus.size > 0);
+      // Il core non si carica come un grande gruppo: al massimo 4 serie a seduta.
+      const total = Math.min(slot.group === "core" ? 4 : 99, targetSets(slot.group, slot.role, level, input.goal, focus.has(slot.group), focus.size > 0));
       const small = slot.group === "biceps" || slot.group === "triceps" || slot.group === "calves" || slot.group === "core";
-      const fondPool = pool.filter((c) => c.kind === "fondamentale");
-      const compPool = pool.filter((c) => c.kind === "complementare");
+      // Il neofita impara il gesto: se ci sono abbastanza esercizi facili si usano solo quelli.
+      const easyFirst = (list: Candidate[]) => {
+        if (level !== "neofita") return list;
+        const easy = list.filter((c) => c.difficulty === "beginner");
+        return easy.length >= 2 ? easy : list;
+      };
+      const fondPool = easyFirst(pool.filter((c) => c.kind === "fondamentale"));
+      const compPool = easyFirst(pool.filter((c) => c.kind === "complementare"));
 
       const rxF = prescription(level, input.goal, "fondamentale");
       const rxC = prescription(level, input.goal, "complementare");
@@ -527,14 +565,20 @@ export function generateDraft(catalog: CatalogExercise[], input: DraftInput): Dr
       }
       let remaining = total - nF * rxF.sets;
       if (nF > 0 && remaining < 0) remaining = 0;
-      let nC = small ? Math.min(3, Math.max(1, Math.round(total / rxC.sets))) : Math.round(Math.max(0, remaining) / rxC.sets);
+      let nC = small ? Math.min(slot.group === "core" ? 2 : 3, Math.max(1, Math.round(total / rxC.sets))) : Math.round(Math.max(0, remaining) / rxC.sets);
       if (slot.role === "total") nC = 0;
+      // Un grande gruppo non resta mai solo con i fondamentali: serve almeno un complementare (due per le spalle).
+      if (!small && slot.role !== "total" && compPool.length > 0 && nC < (slot.group === "shoulders" ? 2 : 1)) {
+        nC = Math.min(slot.group === "shoulders" ? 2 : 1, compPool.length);
+        nF = Math.min(nF, Math.max(1, Math.floor((total - nC * 2) / rxF.sets)));
+      }
+      if (slot.group === "calves") nC = Math.min(nC, 2);
       if (nF === 0 && nC === 0) nC = 1;
       if (small && compPool.length === 0 && fondPool.length > 0) nF = Math.min(1, fondPool.length);
 
       const needs = NEEDS[slot.group];
-      const chosenF = pickExercises(fondPool, nF, needs.fondamentale, level, adj.preferMachines, taken);
-      const chosenC = pickExercises(compPool, nC, needs.complementare, level, adj.preferMachines, taken);
+      const chosenF = pickExercises(fondPool, nF, needs.fondamentale, level, adj.preferMachines, input.goal, taken);
+      const chosenC = pickExercises(compPool, nC, needs.complementare, level, adj.preferMachines, input.goal, taken);
       [...chosenF, ...chosenC].forEach((c) => taken.add(c.exercise.id));
 
       // Distribuisce le serie del gruppo sugli esercizi scelti, senza superare il totale richiesto.
@@ -553,7 +597,11 @@ export function generateDraft(catalog: CatalogExercise[], input: DraftInput): Dr
       // Se si è sotto il totale, si aggiunge ai fondamentali (fino a 5 serie).
       for (const item of picked) {
         if (sum >= total) break;
-        if (item.candidate.kind === "fondamentale" && item.sets < 5) { item.sets += 1; sum += 1; }
+        if (item.candidate.kind === "fondamentale" && item.sets < 4) { item.sets += 1; sum += 1; }
+      }
+      for (const item of picked) {
+        if (sum >= total) break;
+        if (item.sets < 4) { item.sets += 1; sum += 1; }
       }
       for (const item of picked) {
         const rx = prescription(level, input.goal, item.candidate.kind);
@@ -705,4 +753,30 @@ function buildNotes(input: DraftInput, level: Level, adj: Adjustments): string {
   lines.push("Alimentazione: indicazioni generali (proteine distribuite nei pasti, idratazione); per un piano alimentare rivolgiti a un nutrizionista.");
   if (adj.noteLines.length > 0) lines.push(`Sicurezza: ${adj.noteLines.join(" ")}`);
   return lines.join("\n");
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Alternative per "Sostituisci esercizio"
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Esercizi dello stesso gruppo e della stessa meccanica (fondamentale o complementare) che possono prendere il posto
+ * di quello indicato, i più adatti al livello per primi. Non propone esercizi già presenti nella scheda.
+ */
+export function alternativesFor(catalog: CatalogExercise[], current: CatalogExercise, level: Level | "", usedIds: ReadonlySet<string>, limit = 8): CatalogExercise[] {
+  const currentGroup = groupOfExercise(current);
+  if (!currentGroup) return [];
+  const usedNames = new Set(catalog.filter((c) => usedIds.has(c.id)).map((c) => strip(c.name)));
+  const seen = new Set<string>();
+  const ranked = [...catalog]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map(toCandidate)
+    .filter((c): c is Candidate => c !== null)
+    .filter((c) => c.group === currentGroup && c.exercise.id !== current.id && c.exercise.mechanics === current.mechanics)
+    .filter((c) => !usedIds.has(c.exercise.id) && !usedNames.has(c.text) && !isComplex(c.exercise.complex))
+    .filter((c) => (seen.has(c.text) ? false : (seen.add(c.text), true)))
+    .map((c) => ({ c, score: scoreCandidate(c, level || "intermedio", false, "ipertrofia") }))
+    .sort(compare);
+  return ranked.slice(0, limit).map((item) => item.c.exercise);
 }

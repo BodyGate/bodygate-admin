@@ -2,7 +2,7 @@
 // Modulo puro (nessun React, nessuna rete): lo usa il builder per mostrare se la scheda è dentro le fasce del metodo.
 // Solo sintassi TypeScript "cancellabile".
 
-import { GROUP_LABELS, WARMUP_MINUTES, groupOfMuscle, minutesPerSet, type MuscleGroup } from "./draftGenerator.ts";
+import { GROUP_LABELS, WARMUP_MINUTES, groupOfExercise, groupOfMuscle, minutesPerSet, type MuscleGroup } from "./draftGenerator.ts";
 import type { BuilderDay, CatalogExercise, Level } from "./programModel.ts";
 
 /** Serie settimanali per gruppo (dirette 1, indirette 0,5), fascia del livello. */
@@ -37,13 +37,15 @@ export function analyzeProgram(program: { level: Level | ""; days: BuilderDay[] 
       sets += count;
       const rest = exercise.rest_seconds.trim() === "" ? 90 : Number(exercise.rest_seconds);
       minutes += count * minutesPerSet(Number.isFinite(rest) ? rest : 90);
-      const muscles = asList(byId.get(exercise.exercise_id)?.muscle_group);
-      muscles.forEach((muscle, position) => {
+      const item = byId.get(exercise.exercise_id);
+      if (!item) continue;
+      // Il gruppo principale conta per intero, il coinvolgimento degli altri muscoli per metà.
+      const main = groupOfExercise(item);
+      if (main) totals.set(main, (totals.get(main) ?? 0) + count);
+      for (const muscle of asList(item.muscle_group).slice(1)) {
         const group = groupOfMuscle(muscle);
-        if (!group) return;
-        // Il primo muscolo è quello diretto, gli altri sono coinvolgimento indiretto.
-        totals.set(group, (totals.get(group) ?? 0) + (position === 0 ? count : count * 0.5));
-      });
+        if (group && group !== main) totals.set(group, (totals.get(group) ?? 0) + count * 0.5);
+      }
     }
     return { key: day.key, title: day.title.trim() || `Giorno ${index + 1}`, exercises: day.exercises.length, sets, minutes: Math.round(minutes) };
   });

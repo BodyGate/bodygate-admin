@@ -232,6 +232,25 @@ export function moveExercise(program: BuilderProgram, dayKey: string, exerciseKe
   };
 }
 
+/** Sostituisce un esercizio con un altro del catalogo mantenendo serie, ripetizioni, RIR, recupero, carico e tipo. */
+export function replaceExercise(program: BuilderProgram, dayKey: string, exerciseKey: string, exercise: CatalogExercise): BuilderProgram {
+  return {
+    ...program,
+    days: program.days.map((day) =>
+      day.key === dayKey
+        ? {
+            ...day,
+            exercises: day.exercises.map((e) =>
+              e.key === exerciseKey
+                ? { ...e, exercise_id: exercise.id, name: exercise.name, muscle: formatMuscles(exercise.muscle_group), notes: e.superset_with_next ? e.notes : "" }
+                : e,
+            ),
+          }
+        : day,
+    ),
+  };
+}
+
 export function updateExercise(
   program: BuilderProgram,
   dayKey: string,
