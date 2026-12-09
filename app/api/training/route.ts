@@ -1,6 +1,14 @@
-import { withPermission } from "../../lib/server/auth";
+import { getCurrentAuthContext, withPermission } from "../../lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import {
+  fromServerProgram,
+  isUuid,
+  toPayload,
+  validateProgram,
+  type BuilderProgram,
+  type ServerProgram,
+} from "../../lib/training/programModel";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,7 +82,7 @@ function queryCustomersPage(
 async function listTrainingData() {
   const supabase = serverSupabase();
   const [programs, customers, exercises, sessions] = await Promise.all([
-    supabase.from("training_programs").select("id, customer_id, title, description, coach_name, goal, is_active, starts_at, ends_at, created_at, customers(first_name,last_name)").order("created_at", { ascending: false }),
+    supabase.from("training_programs").select("id, customer_id, title, description, coach_name, goal, level, is_active, starts_at, ends_at, created_at, customers(first_name,last_name)").order("created_at", { ascending: false }),
     fetchAllCustomers(supabase),
     supabase.from("exercises").select("id, name, muscle_group, equipment, difficulty, machine_brand, machine_name, machine_code, thumbnail_url, video_url, instructions, is_active, created_at").order("name", { ascending: true }),
     supabase.from("workout_sessions").select("id, program_id, customer_id, status, started_at, completed_at, created_at").order("created_at", { ascending: false }).limit(50),
@@ -90,8 +98,63 @@ async function listTrainingData() {
   };
 }
 
-async function handleGET() {
+const PROGRAM_SELECT =
+  "id, customer_id, title, description, coach_name, goal, level, starts_at, ends_at, customers(first_name,last_name), " +
+  "training_program_days(day_name, sort_order, training_day_exercises(exercise_id, sort_order, sets, reps, rir, rest_seconds, target_load, notes, exercise_kind, superset_with_next, exercises(name, muscle_group)))";
+
+async function loadProgram(supabase: ReturnType<typeof serverSupabase>, id: string) {
+  const { data, error } = await supabase.from("training_programs").select(PROGRAM_SELECT).eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as unknown as ServerProgram | null) ?? null;
+}
+
+// Ricerca clienti per il builder: evita di caricare tutti i 1800+ iscritti nel browser.
+// Ogni parola della ricerca deve comparire in almeno uno tra nome, cognome, email, telefono.
+async function searchCustomers(rawQuery: string) {
+  const tokens = rawQuery
+    .slice(0, 60)
+    .replace(/[%,()*\\"'`:;]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length > 0)
+    .slice(0, 3);
+  if (tokens.join("").length < 2) return [];
+  let query = serverSupabase()
+    .from("customers")
+    .select("id, first_name, last_name, email, phone")
+    .eq("is_active", true);
+  for (const token of tokens) {
+    const like = `%${token}%`;
+    query = query.or(`first_name.ilike.${like},last_name.ilike.${like},email.ilike.${like},phone.ilike.${like}`);
+  }
+  const { data, error } = await query.order("last_name", { ascending: true }).limit(10);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+async function handleGET(request: NextRequest) {
   try {
+    const params = request.nextUrl.searchParams;
+    const customerQuery = params.get("customers");
+    if (customerQuery !== null) {
+      return NextResponse.json({ ok: true, customers: await searchCustomers(customerQuery) });
+    }
+    if (params.get("scope") === "catalog") {
+      const { data, error } = await serverSupabase()
+        .from("exercises")
+        .select("id, name, muscle_group, equipment, difficulty, thumbnail_url, video_url")
+        .eq("is_active", true)
+        .order("name", { ascending: true });
+      if (error) throw new Error(error.message);
+      const { staffName } = await getCurrentAuthContext();
+      return NextResponse.json({ ok: true, exercises: data ?? [], staff_name: staffName });
+    }
+    const programId = params.get("program");
+    if (programId !== null) {
+      if (!isUuid(programId)) return fail("Identificativo programma non valido", 400);
+      const program = await loadProgram(serverSupabase(), programId);
+      if (!program) return fail("Programma non trovato", 404);
+      return NextResponse.json({ ok: true, program: fromServerProgram(program) });
+    }
     return NextResponse.json({ ok: true, data: await listTrainingData() });
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Errore lettura Training");
@@ -107,6 +170,17 @@ async function handlePOST(request: NextRequest) {
       const { data, error } = await supabase.rpc("create_training_program_atomic", { payload: body.payload });
       if (error) return fail(`RPC atomica create_training_program_atomic non disponibile o fallita: ${error.message}`, 409);
       return NextResponse.json({ ok: true, data });
+    }
+    if (action === "save-program") {
+      const program = body.program as BuilderProgram | undefined;
+      if (!program || typeof program !== "object") return fail("Scheda mancante", 400);
+      const issues = validateProgram(program);
+      if (issues.length) return NextResponse.json({ ok: false, error: issues[0].message, issues }, { status: 400 });
+      const payload = toPayload(program);
+      if (!payload.coach_name) payload.coach_name = (await getCurrentAuthContext()).staffName;
+      const { data, error } = await supabase.rpc("save_training_program_atomic", { payload });
+      if (error) return fail(`Salvataggio non riuscito: ${error.message}`, 409);
+      return NextResponse.json({ ok: true, id: data });
     }
     if (action === "save-exercise") {
       const payload = body.payload as JsonRecord | undefined;

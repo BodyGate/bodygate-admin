@@ -1,0 +1,616 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowUp, Copy, Link2, Plus, Trash2 } from "lucide-react";
+import {
+  BGButton,
+  BGCard,
+  BGEmptyState,
+  BGInput,
+  BGPageHeader,
+  BGPickerAnchor,
+  BGPickerMenu,
+  BGPickerNote,
+  BGPickerOption,
+  BGPickerSelected,
+  BGSection,
+  BGSelect,
+  BGStatusBadge,
+  BGTextarea,
+} from "@/components/bodygate-ui";
+import {
+  EXERCISE_KINDS,
+  LEVELS,
+  LIMITS,
+  MUSCLE_FILTERS,
+  addDay,
+  addExercise,
+  duplicateDay,
+  emptyProgram,
+  filterCatalog,
+  formatEquipment,
+  formatMuscles,
+  moveDay,
+  moveExercise,
+  removeDay,
+  removeExercise,
+  renameDay,
+  summarize,
+  toPayload,
+  updateExercise,
+  validateProgram,
+  type BuilderDay,
+  type BuilderExercise,
+  type BuilderProgram,
+  type CatalogExercise,
+  type ValidationIssue,
+} from "../../lib/training/programModel";
+import ExerciseThumb from "./ExerciseThumb";
+import styles from "./training-ui.module.css";
+
+type Props = {
+  /** "new" per una scheda nuova, altrimenti l'id del programma da modificare. */
+  programId: string;
+  /** Cliente da preselezionare (arriva dalla pagina Atleti). */
+  customerId?: string;
+  customerName?: string;
+  /** Id di una scheda da usare come modello: viene copiata senza cliente. */
+  fromId?: string;
+};
+
+type CustomerOption = { id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null };
+
+const RENDER_LIMIT = 60;
+
+const snapshotOf = (value: BuilderProgram) => JSON.stringify(toPayload(value));
+
+async function api<T>(url: string, init?: RequestInit): Promise<T & { ok: boolean; error?: string; issues?: ValidationIssue[] }> {
+  const response = await fetch(url, { cache: "no-store", ...init });
+  const result = (await response.json().catch(() => null)) as (T & { ok: boolean; error?: string; issues?: ValidationIssue[] }) | null;
+  if (!result) throw new Error("Risposta non valida dal server");
+  return result;
+}
+
+function Field({ label, hint, error, className = "", children }: { label: string; hint?: string; error?: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={`${styles.field} ${className}`.trim()}>
+      <span className={styles.fieldLabel}>{label}</span>
+      {children}
+      {error ? <span className={styles.fieldError}>{error}</span> : hint ? <span className={styles.fieldHint}>{hint}</span> : null}
+    </div>
+  );
+}
+
+function CustomerField({ value, onChange, invalid }: { value: { id: string; name: string } | null; onChange: (customer: { id: string; name: string } | null) => void; invalid: boolean }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<CustomerOption[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < 2) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const result = await api<{ customers: CustomerOption[] }>(`/api/training?customers=${encodeURIComponent(text)}`);
+        if (!cancelled) setResults(result.ok ? result.customers : []);
+      } catch {
+        if (!cancelled) setResults([]);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  if (value) {
+    return <BGPickerSelected label={value.name} onClear={() => { onChange(null); setQuery(""); setResults([]); }} />;
+  }
+
+  const showMenu = query.trim().length >= 2;
+  return (
+    <BGPickerAnchor>
+      <BGInput
+        value={query}
+        className={invalid ? styles.invalid : ""}
+        onChange={(event) => { setQuery(event.target.value); if (event.target.value.trim().length < 2) setResults([]); }}
+        placeholder="Cerca per nome, telefono o email…"
+        aria-label="Cerca cliente"
+        autoComplete="off"
+      />
+      {showMenu && (
+        <BGPickerMenu>
+          {searching ? (
+            <BGPickerNote>Ricerca in corso…</BGPickerNote>
+          ) : results.length === 0 ? (
+            <BGPickerNote>Nessun cliente attivo trovato.</BGPickerNote>
+          ) : (
+            results.map((customer) => {
+              const name = `${customer.first_name ?? ""} ${customer.last_name ?? ""}`.trim() || "Cliente senza nome";
+              return (
+                <BGPickerOption
+                  key={customer.id}
+                  title={name}
+                  meta={customer.phone || customer.email}
+                  onSelect={() => { onChange({ id: customer.id, name }); setResults([]); setQuery(""); }}
+                />
+              );
+            })
+          )}
+        </BGPickerMenu>
+      )}
+    </BGPickerAnchor>
+  );
+}
+
+function IconButton({ label, onClick, disabled, active, danger, children }: { label: string; onClick: () => void; disabled?: boolean; active?: boolean; danger?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={`${styles.iconBtn} ${active ? styles.iconBtnOn : ""} ${danger ? styles.iconBtnDanger : ""}`.trim()}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={active === undefined ? undefined : active}
+      title={label}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ExerciseRow({
+  exercise,
+  index,
+  total,
+  invalid,
+  onChange,
+  onMove,
+  onRemove,
+}: {
+  exercise: BuilderExercise;
+  index: number;
+  total: number;
+  invalid: boolean;
+  onChange: (patch: Partial<Omit<BuilderExercise, "key" | "exercise_id" | "name">>) => void;
+  onMove: (direction: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const isLast = index === total - 1;
+  const linked = exercise.superset_with_next && !isLast;
+  return (
+    <div className={`${styles.exItem} ${linked ? styles.exLinked : ""} ${invalid ? styles.exInvalid : ""}`.trim()}>
+      <div className={styles.exRow}>
+        <span className={styles.exNum}>{index + 1}</span>
+        <div className={styles.exName}>
+          <strong>{exercise.name}</strong>
+          {exercise.muscle ? <span>{exercise.muscle}</span> : null}
+        </div>
+        <label className={styles.exCell}>
+          <span className={styles.exCellLabel}>Serie</span>
+          <BGInput compact="sm" inputMode="numeric" value={exercise.sets} onChange={(e) => onChange({ sets: e.target.value })} aria-label={`Serie, ${exercise.name}`} maxLength={5} />
+        </label>
+        <label className={styles.exCell}>
+          <span className={styles.exCellLabel}>Ripetizioni</span>
+          <BGInput compact="sm" value={exercise.reps} onChange={(e) => onChange({ reps: e.target.value })} aria-label={`Ripetizioni, ${exercise.name}`} maxLength={LIMITS.maxReps} placeholder="8-10" />
+        </label>
+        <label className={styles.exCell}>
+          <span className={styles.exCellLabel}>Recupero (s)</span>
+          <BGInput compact="sm" inputMode="numeric" value={exercise.rest_seconds} onChange={(e) => onChange({ rest_seconds: e.target.value })} aria-label={`Recupero in secondi, ${exercise.name}`} maxLength={4} />
+        </label>
+        <label className={styles.exCell}>
+          <span className={styles.exCellLabel}>RIR</span>
+          <BGInput compact="sm" value={exercise.rir} onChange={(e) => onChange({ rir: e.target.value })} aria-label={`RIR, ${exercise.name}`} maxLength={LIMITS.maxRir} />
+        </label>
+        <label className={styles.exCell}>
+          <span className={styles.exCellLabel}>Carico</span>
+          <BGInput compact="sm" value={exercise.target_load} onChange={(e) => onChange({ target_load: e.target.value })} aria-label={`Carico, ${exercise.name}`} maxLength={LIMITS.maxLoad} placeholder="kg" />
+        </label>
+        <label className={`${styles.exCell} ${styles.exCellWide}`}>
+          <span className={styles.exCellLabel}>Tipo</span>
+          <BGSelect value={exercise.kind} onChange={(e) => onChange({ kind: e.target.value as BuilderExercise["kind"] })} aria-label={`Tipo, ${exercise.name}`}>
+            <option value="">—</option>
+            {EXERCISE_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
+          </BGSelect>
+        </label>
+        <div className={styles.exActions}>
+          <IconButton label="Sposta su" onClick={() => onMove(-1)} disabled={index === 0}><ArrowUp /></IconButton>
+          <IconButton label="Sposta giù" onClick={() => onMove(1)} disabled={isLast}><ArrowDown /></IconButton>
+          <IconButton label="Superset con l'esercizio successivo" onClick={() => onChange({ superset_with_next: !exercise.superset_with_next })} disabled={isLast} active={linked}><Link2 /></IconButton>
+          <IconButton label={`Rimuovi ${exercise.name}`} onClick={onRemove} danger><Trash2 /></IconButton>
+        </div>
+        <div className={styles.exNotes}>
+          <BGInput compact="sm" value={exercise.notes} onChange={(e) => onChange({ notes: e.target.value })} aria-label={`Note, ${exercise.name}`} maxLength={LIMITS.maxNotes} placeholder="Note tecniche per il cliente (facoltative)" />
+        </div>
+        {linked ? <div className={styles.supersetTag}>Superset con l&apos;esercizio successivo</div> : null}
+      </div>
+    </div>
+  );
+}
+
+function DayCard({
+  day,
+  index,
+  total,
+  active,
+  invalid,
+  invalidExercises,
+  onActivate,
+  onRename,
+  onMove,
+  onDuplicate,
+  onRemove,
+  onExerciseChange,
+  onExerciseMove,
+  onExerciseRemove,
+}: {
+  day: BuilderDay;
+  index: number;
+  total: number;
+  active: boolean;
+  invalid: boolean;
+  invalidExercises: Set<string>;
+  onActivate: () => void;
+  onRename: (title: string) => void;
+  onMove: (direction: -1 | 1) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+  onExerciseChange: (exerciseKey: string, patch: Partial<Omit<BuilderExercise, "key" | "exercise_id" | "name">>) => void;
+  onExerciseMove: (exerciseKey: string, direction: -1 | 1) => void;
+  onExerciseRemove: (exerciseKey: string) => void;
+}) {
+  return (
+    <section className={`${styles.day} ${active ? styles.dayActive : ""} ${invalid ? styles.dayInvalid : ""}`.trim()} onFocusCapture={onActivate} onClick={onActivate} data-day={day.key}>
+      <div className={styles.dayHead}>
+        <span className={styles.dayIndex}>{index + 1}</span>
+        <div className={styles.dayTitle}>
+          <BGInput value={day.title} onChange={(e) => onRename(e.target.value)} aria-label={`Nome del giorno ${index + 1}`} maxLength={LIMITS.maxDayTitle} />
+        </div>
+        <div className={styles.dayTools}>
+          <IconButton label="Sposta il giorno prima" onClick={() => onMove(-1)} disabled={index === 0}><ArrowUp /></IconButton>
+          <IconButton label="Sposta il giorno dopo" onClick={() => onMove(1)} disabled={index === total - 1}><ArrowDown /></IconButton>
+          <IconButton label="Duplica il giorno" onClick={onDuplicate} disabled={total >= LIMITS.maxDays}><Copy /></IconButton>
+          <IconButton label="Elimina il giorno" onClick={onRemove} disabled={total <= 1} danger><Trash2 /></IconButton>
+        </div>
+      </div>
+      <div className={styles.dayBody}>
+        {day.exercises.length === 0 ? (
+          <div className={styles.dayEmpty}>Nessun esercizio. Scegline uno dal catalogo a destra: verrà aggiunto a questo giorno.</div>
+        ) : (
+          <>
+            <div className={`${styles.exHeader} ${styles.exRow}`} aria-hidden="true">
+              <span>#</span><span>Esercizio</span><span>Serie</span><span>Ripetiz.</span><span>Rec. (s)</span><span>RIR</span><span>Carico</span><span>Tipo</span><span />
+            </div>
+            {day.exercises.map((exercise, exerciseIndex) => (
+              <ExerciseRow
+                key={exercise.key}
+                exercise={exercise}
+                index={exerciseIndex}
+                total={day.exercises.length}
+                invalid={invalidExercises.has(exercise.key)}
+                onChange={(patch) => onExerciseChange(exercise.key, patch)}
+                onMove={(direction) => onExerciseMove(exercise.key, direction)}
+                onRemove={() => onExerciseRemove(exercise.key)}
+              />
+            ))}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Catalog({
+  catalog,
+  program,
+  activeDayKey,
+  onActiveDayChange,
+  onAdd,
+}: {
+  catalog: CatalogExercise[];
+  program: BuilderProgram;
+  activeDayKey: string;
+  onActiveDayChange: (key: string) => void;
+  onAdd: (exercise: CatalogExercise) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [muscle, setMuscle] = useState("");
+  const results = useMemo(() => filterCatalog(catalog, query, muscle), [catalog, query, muscle]);
+  const activeDay = program.days.find((day) => day.key === activeDayKey);
+  const inDay = useMemo(() => {
+    const counts = new Map<string, number>();
+    activeDay?.exercises.forEach((exercise) => counts.set(exercise.exercise_id, (counts.get(exercise.exercise_id) ?? 0) + 1));
+    return counts;
+  }, [activeDay]);
+  const full = (activeDay?.exercises.length ?? 0) >= LIMITS.maxExercisesPerDay;
+
+  return (
+    <aside className={styles.catalog} aria-label="Catalogo esercizi">
+      <h2 className={styles.catalogTitle}>Catalogo esercizi</h2>
+      <Field label="Aggiungi a" hint={full ? `Il giorno ha già ${LIMITS.maxExercisesPerDay} esercizi.` : undefined}>
+        <BGSelect value={activeDayKey} onChange={(e) => onActiveDayChange(e.target.value)} aria-label="Giorno a cui aggiungere gli esercizi">
+          {program.days.map((day, index) => <option key={day.key} value={day.key}>{day.title.trim() || `Giorno ${index + 1}`}</option>)}
+        </BGSelect>
+      </Field>
+      <div>
+        <BGInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca esercizio, muscolo o attrezzo…" aria-label="Cerca nel catalogo" type="search" />
+        <div className={styles.chips} style={{ marginTop: 10 }}>
+          <button type="button" className={`${styles.chip} ${muscle === "" ? styles.chipActive : ""}`.trim()} onClick={() => setMuscle("")}>Tutti</button>
+          {MUSCLE_FILTERS.map((filter) => (
+            <button key={filter.value} type="button" className={`${styles.chip} ${muscle === filter.value ? styles.chipActive : ""}`.trim()} onClick={() => setMuscle(muscle === filter.value ? "" : filter.value)} aria-pressed={muscle === filter.value}>
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={styles.catalogList} role="list">
+        {results.length === 0 ? (
+          <BGEmptyState title="Nessun esercizio trovato" description="Prova con un'altra parola o togli il filtro." />
+        ) : (
+          results.slice(0, RENDER_LIMIT).map((exercise) => {
+            const count = inDay.get(exercise.id) ?? 0;
+            const details = [formatMuscles(exercise.muscle_group, 2), formatEquipment(exercise.equipment, 1)].filter(Boolean).join(" · ");
+            return (
+              <button key={exercise.id} type="button" role="listitem" className={styles.catalogItem} onClick={() => onAdd(exercise)} disabled={full} aria-label={`Aggiungi ${exercise.name}`}>
+                <ExerciseThumb name={exercise.name} thumbnailUrl={exercise.thumbnail_url} videoUrl={exercise.video_url} />
+                <span className={styles.catalogText}>
+                  <strong>{exercise.name}</strong>
+                  {details ? <span>{details}</span> : null}
+                </span>
+                {count > 0 ? <span className={styles.catalogCount} title="Già presente in questo giorno">{count}</span> : null}
+                <span className={styles.catalogAdd} aria-hidden="true"><Plus /></span>
+              </button>
+            );
+          })
+        )}
+        {results.length > RENDER_LIMIT ? <p className={styles.countNote}>Mostrati {RENDER_LIMIT} di {results.length}: affina la ricerca per vedere gli altri.</p> : null}
+      </div>
+    </aside>
+  );
+}
+
+export default function ProgramBuilder({ programId, customerId, customerName, fromId }: Props) {
+  const router = useRouter();
+  const isNew = programId === "new";
+  const [program, setProgram] = useState<BuilderProgram | null>(null);
+  const [catalog, setCatalog] = useState<CatalogExercise[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const [showIssues, setShowIssues] = useState(false);
+  const [activeDayKey, setActiveDayKey] = useState("");
+  const [snapshot, setSnapshot] = useState("");
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [catalogResult, programResult, templateResult] = await Promise.all([
+        api<{ exercises: CatalogExercise[]; staff_name?: string }>("/api/training?scope=catalog"),
+        isNew ? Promise.resolve(null) : api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(programId)}`),
+        isNew && fromId ? api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(fromId)}`) : Promise.resolve(null),
+      ]);
+      if (!catalogResult.ok) throw new Error(catalogResult.error || "Catalogo esercizi non disponibile");
+      if (programResult && !programResult.ok) throw new Error(programResult.error || "Scheda non trovata");
+      if (templateResult && !templateResult.ok) throw new Error(templateResult.error || "Scheda modello non trovata");
+
+      let next: BuilderProgram;
+      if (programResult) {
+        next = programResult.program;
+      } else if (templateResult) {
+        next = { ...templateResult.program, program_id: "", customer_id: "", customer_name: "", title: `${templateResult.program.title} (copia)`.slice(0, LIMITS.maxTitle), starts_at: "", ends_at: "" };
+      } else {
+        next = emptyProgram();
+      }
+      if (isNew) {
+        if (customerId) { next.customer_id = customerId; next.customer_name = customerName || ""; }
+        if (!next.coach_name) next.coach_name = catalogResult.staff_name || "";
+      }
+      setCatalog(catalogResult.exercises);
+      setProgram(next);
+      setActiveDayKey(next.days[0]?.key ?? "");
+      setSnapshot(snapshotOf(next));
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Caricamento non riuscito");
+    }
+  }, [isNew, programId, customerId, customerName, fromId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const issues = useMemo(() => (program ? validateProgram(program) : []), [program]);
+  const issuePaths = useMemo(() => new Set(showIssues ? issues.map((issue) => issue.path) : []), [issues, showIssues]);
+  const dirty = program ? snapshotOf(program) !== snapshot : false;
+
+  useEffect(() => {
+    if (!dirty || saving) return;
+    const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty, saving]);
+
+  const change = useCallback((updater: (current: BuilderProgram) => BuilderProgram) => {
+    setProgram((current) => (current ? updater(current) : current));
+    setNotice(null);
+  }, []);
+
+  async function save() {
+    if (!program || saving) return;
+    setShowIssues(true);
+    if (issues.length > 0) {
+      setNotice({ tone: "danger", text: "Controlla i campi segnalati prima di salvare." });
+      return;
+    }
+    setSaving(true);
+    setNotice(null);
+    try {
+      const result = await api<{ id: string }>("/api/training", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "save-program", program }),
+      });
+      if (!result.ok) throw new Error(result.error || "Salvataggio non riuscito");
+      setSnapshot(snapshotOf(program));
+      setShowIssues(false);
+      if (isNew || result.id !== program.program_id) {
+        router.replace(`/training/programs/${result.id}`);
+      } else {
+        setNotice({ tone: "success", text: "Scheda salvata." });
+        void load();
+      }
+    } catch (error) {
+      setNotice({ tone: "danger", text: error instanceof Error ? error.message : "Salvataggio non riuscito" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loadError) {
+    return (
+      <div className={styles.stack}>
+        <BGPageHeader eyebrow="Training · Schede" title="Scheda non disponibile" subtitle={loadError} actions={<BGButton href="/training/programs" variant="secondary">Torna alle schede</BGButton>} />
+        <BGButton onClick={() => void load()}>Riprova</BGButton>
+      </div>
+    );
+  }
+  if (!program) {
+    return (
+      <div className={styles.stack}>
+        <BGPageHeader eyebrow="Training · Schede" title={isNew ? "Nuova scheda" : "Scheda"} subtitle="Caricamento in corso…" />
+      </div>
+    );
+  }
+
+  const totals = summarize(program);
+  const invalidExercises = new Set(program.days.flatMap((day) => day.exercises.filter((e) => issuePaths.has(`exercise:${e.key}`)).map((e) => e.key)));
+  const customerIssue = issues.find((issue) => issue.path === "customer");
+  const titleIssue = issues.find((issue) => issue.path === "title");
+  const datesIssue = issues.find((issue) => issue.path === "ends_at" || issue.path === "starts_at");
+
+  return (
+    <div className={styles.stack}>
+      <BGPageHeader
+        eyebrow="Training · Schede"
+        title={program.title.trim() || (isNew ? "Nuova scheda" : "Scheda senza titolo")}
+        subtitle={program.customer_name ? `Per ${program.customer_name}` : "Scegli il cliente, imposta i giorni e aggiungi gli esercizi."}
+        actions={
+          <>
+            <BGButton href="/training/programs" variant="secondary">Schede</BGButton>
+            <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
+          </>
+        }
+      />
+
+      {notice ? <BGCard variant={notice.tone === "success" ? "success" : "danger"} role="status">{notice.text}</BGCard> : null}
+
+      <div className={styles.builderGrid}>
+        <div className={styles.builderMain}>
+          <BGSection title="Dati della scheda">
+            <div className={styles.formGrid}>
+              <Field label="Cliente" className={styles.span6} error={showIssues ? customerIssue?.message : undefined}>
+                <CustomerField
+                  value={program.customer_id ? { id: program.customer_id, name: program.customer_name || "Cliente selezionato" } : null}
+                  onChange={(customer) => change((current) => ({ ...current, customer_id: customer?.id ?? "", customer_name: customer?.name ?? "" }))}
+                  invalid={showIssues && Boolean(customerIssue)}
+                />
+              </Field>
+              <Field label="Titolo" className={styles.span6} error={showIssues ? titleIssue?.message : undefined}>
+                <BGInput value={program.title} onChange={(e) => change((current) => ({ ...current, title: e.target.value }))} maxLength={LIMITS.maxTitle} placeholder="Es. Forza — Dicembre" className={showIssues && titleIssue ? styles.invalid : ""} />
+              </Field>
+              <Field label="Livello" className={styles.span12}>
+                <div className={styles.segment} role="group" aria-label="Livello del cliente">
+                  {LEVELS.map((level) => (
+                    <button key={level.value} type="button" className={`${styles.chip} ${program.level === level.value ? styles.chipActive : ""}`.trim()} aria-pressed={program.level === level.value} onClick={() => change((current) => ({ ...current, level: current.level === level.value ? "" : level.value }))}>
+                      {level.label}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <Field label="Obiettivo" className={styles.span4}>
+                <BGInput value={program.goal} onChange={(e) => change((current) => ({ ...current, goal: e.target.value }))} maxLength={LIMITS.maxGoal} placeholder="Es. Ipertrofia" />
+              </Field>
+              <Field label="Istruttore" className={styles.span4}>
+                <BGInput value={program.coach_name} onChange={(e) => change((current) => ({ ...current, coach_name: e.target.value }))} maxLength={80} />
+              </Field>
+              <Field label="Periodo" className={styles.span4} error={showIssues ? datesIssue?.message : undefined}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  <BGInput type="date" value={program.starts_at} onChange={(e) => change((current) => ({ ...current, starts_at: e.target.value }))} aria-label="Inizio" />
+                  <BGInput type="date" value={program.ends_at} onChange={(e) => change((current) => ({ ...current, ends_at: e.target.value }))} aria-label="Fine" />
+                </div>
+              </Field>
+              <Field label="Note per il cliente" className={styles.span12}>
+                <BGTextarea rows={2} value={program.description} onChange={(e) => change((current) => ({ ...current, description: e.target.value }))} maxLength={LIMITS.maxDescription} />
+              </Field>
+            </div>
+          </BGSection>
+
+          {program.days.map((day, index) => (
+            <DayCard
+              key={day.key}
+              day={day}
+              index={index}
+              total={program.days.length}
+              active={day.key === activeDayKey}
+              invalid={issuePaths.has(`day:${day.key}`)}
+              invalidExercises={invalidExercises}
+              onActivate={() => setActiveDayKey(day.key)}
+              onRename={(title) => change((current) => renameDay(current, day.key, title))}
+              onMove={(direction) => change((current) => moveDay(current, day.key, direction))}
+              onDuplicate={() => change((current) => duplicateDay(current, day.key))}
+              onRemove={() => {
+                const count = day.exercises.length;
+                if (count > 0 && !window.confirm(`Eliminare "${day.title || `Giorno ${index + 1}`}" con ${count} esercizi?`)) return;
+                change((current) => removeDay(current, day.key));
+                if (day.key === activeDayKey) setActiveDayKey(program.days.find((d) => d.key !== day.key)?.key ?? "");
+              }}
+              onExerciseChange={(exerciseKey, patch) => change((current) => updateExercise(current, day.key, exerciseKey, patch))}
+              onExerciseMove={(exerciseKey, direction) => change((current) => moveExercise(current, day.key, exerciseKey, direction))}
+              onExerciseRemove={(exerciseKey) => change((current) => removeExercise(current, day.key, exerciseKey))}
+            />
+          ))}
+
+          <BGButton
+            variant="secondary"
+            disabled={program.days.length >= LIMITS.maxDays}
+            onClick={() => {
+              const next = addDay(program);
+              change(() => next);
+              setActiveDayKey(next.days[next.days.length - 1].key);
+            }}
+          >
+            + Aggiungi giorno
+          </BGButton>
+
+          <div className={styles.saveBar}>
+            <div className={styles.saveInfo}>
+              <strong>{totals.days} {totals.days === 1 ? "giorno" : "giorni"}</strong>
+              <span>{totals.exercises} {totals.exercises === 1 ? "esercizio" : "esercizi"}</span>
+              {dirty ? <BGStatusBadge tone="warning">Modifiche non salvate</BGStatusBadge> : <BGStatusBadge tone="success">Salvata</BGStatusBadge>}
+              {showIssues && issues.length > 0 ? <BGStatusBadge tone="danger">{issues.length} {issues.length === 1 ? "problema" : "problemi"}</BGStatusBadge> : null}
+            </div>
+            <div className={styles.saveActions}>
+              <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
+            </div>
+          </div>
+          {showIssues && issues.length > 0 ? (
+            <BGCard variant="danger">
+              <strong>Da correggere prima di salvare</strong>
+              <ul className={styles.issues}>{issues.slice(0, 8).map((issue, i) => <li key={`${issue.path}-${i}`}>{issue.message}</li>)}</ul>
+            </BGCard>
+          ) : null}
+        </div>
+
+        <Catalog
+          catalog={catalog}
+          program={program}
+          activeDayKey={activeDayKey}
+          onActiveDayChange={setActiveDayKey}
+          onAdd={(exercise) => change((current) => addExercise(current, activeDayKey || current.days[0].key, exercise))}
+        />
+      </div>
+    </div>
+  );
+}
