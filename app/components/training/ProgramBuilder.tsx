@@ -386,40 +386,55 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
   const [activeDayKey, setActiveDayKey] = useState("");
   const [snapshot, setSnapshot] = useState("");
 
-  const load = useCallback(async () => {
-    setLoadError(null);
-    try {
-      const [catalogResult, programResult, templateResult] = await Promise.all([
-        api<{ exercises: CatalogExercise[]; staff_name?: string }>("/api/training?scope=catalog"),
-        isNew ? Promise.resolve(null) : api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(programId)}`),
-        isNew && fromId ? api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(fromId)}`) : Promise.resolve(null),
-      ]);
-      if (!catalogResult.ok) throw new Error(catalogResult.error || "Catalogo esercizi non disponibile");
-      if (programResult && !programResult.ok) throw new Error(programResult.error || "Scheda non trovata");
-      if (templateResult && !templateResult.ok) throw new Error(templateResult.error || "Scheda modello non trovata");
+  // Carica catalogo e scheda senza toccare lo stato: così può essere usata sia da un effetto sia da un pulsante.
+  const fetchInitial = useCallback(async () => {
+    const [catalogResult, programResult, templateResult] = await Promise.all([
+      api<{ exercises: CatalogExercise[]; staff_name?: string }>("/api/training?scope=catalog"),
+      isNew ? Promise.resolve(null) : api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(programId)}`),
+      isNew && fromId ? api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(fromId)}`) : Promise.resolve(null),
+    ]);
+    if (!catalogResult.ok) throw new Error(catalogResult.error || "Catalogo esercizi non disponibile");
+    if (programResult && !programResult.ok) throw new Error(programResult.error || "Scheda non trovata");
+    if (templateResult && !templateResult.ok) throw new Error(templateResult.error || "Scheda modello non trovata");
 
-      let next: BuilderProgram;
-      if (programResult) {
-        next = programResult.program;
-      } else if (templateResult) {
-        next = { ...templateResult.program, program_id: "", customer_id: "", customer_name: "", title: `${templateResult.program.title} (copia)`.slice(0, LIMITS.maxTitle), starts_at: "", ends_at: "" };
-      } else {
-        next = emptyProgram();
-      }
-      if (isNew) {
-        if (customerId) { next.customer_id = customerId; next.customer_name = customerName || ""; }
-        if (!next.coach_name) next.coach_name = catalogResult.staff_name || "";
-      }
-      setCatalog(catalogResult.exercises);
-      setProgram(next);
-      setActiveDayKey(next.days[0]?.key ?? "");
-      setSnapshot(snapshotOf(next));
+    let next: BuilderProgram;
+    if (programResult) {
+      next = programResult.program;
+    } else if (templateResult) {
+      next = { ...templateResult.program, program_id: "", customer_id: "", customer_name: "", title: `${templateResult.program.title} (copia)`.slice(0, LIMITS.maxTitle), starts_at: "", ends_at: "" };
+    } else {
+      next = emptyProgram();
+    }
+    if (isNew) {
+      if (customerId) { next.customer_id = customerId; next.customer_name = customerName || ""; }
+      if (!next.coach_name) next.coach_name = catalogResult.staff_name || "";
+    }
+    return { catalog: catalogResult.exercises, program: next };
+  }, [isNew, programId, customerId, customerName, fromId]);
+
+  const applyInitial = useCallback((result: { catalog: CatalogExercise[]; program: BuilderProgram }) => {
+    setLoadError(null);
+    setCatalog(result.catalog);
+    setProgram(result.program);
+    setActiveDayKey(result.program.days[0]?.key ?? "");
+    setSnapshot(snapshotOf(result.program));
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      applyInitial(await fetchInitial());
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Caricamento non riuscito");
     }
-  }, [isNew, programId, customerId, customerName, fromId]);
+  }, [fetchInitial, applyInitial]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let alive = true;
+    fetchInitial()
+      .then((result) => { if (alive) applyInitial(result); })
+      .catch((error) => { if (alive) setLoadError(error instanceof Error ? error.message : "Caricamento non riuscito"); });
+    return () => { alive = false; };
+  }, [fetchInitial, applyInitial]);
 
   const issues = useMemo(() => (program ? validateProgram(program) : []), [program]);
   const issuePaths = useMemo(() => new Set(showIssues ? issues.map((issue) => issue.path) : []), [issues, showIssues]);

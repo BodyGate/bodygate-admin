@@ -35,7 +35,21 @@ export default function AtlasImport({ onDone }: { onDone: () => void }) {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let alive = true;
+    call()
+      .then((json) => {
+        if (!alive) return;
+        setStatus({ configured: Boolean(json.configured), total: json.total ?? 0, imported: json.imported ?? 0 });
+        setPhase("ready");
+      })
+      .catch((error) => {
+        if (!alive) return;
+        setMessage(error instanceof Error ? error.message : "Errore");
+        setPhase("error");
+      });
+    return () => { alive = false; };
+  }, []);
 
   const run = async () => {
     setPhase("running");

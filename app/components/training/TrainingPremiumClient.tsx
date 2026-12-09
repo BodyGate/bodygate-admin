@@ -100,7 +100,6 @@ function TrainingBrowser({ view, exerciseId }: { view: Exclude<TrainingView, "bu
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const result = await trainingRequest();
       setData((result.data as TrainingData) || emptyData);
@@ -112,7 +111,14 @@ function TrainingBrowser({ view, exerciseId }: { view: Exclude<TrainingView, "bu
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let alive = true;
+    trainingRequest()
+      .then((result) => { if (alive) { setData((result.data as TrainingData) || emptyData); setNotice(null); } })
+      .catch((error) => { if (alive) setNotice(error instanceof Error ? error.message : "Errore caricamento Training"); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
 
   const toggle = useCallback(async (table: "training_programs" | "exercises", id: string, isActive: boolean) => {
     try {
