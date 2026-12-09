@@ -28,12 +28,12 @@
   border-bottom: 2px solid #101828;
   padding-bottom: 16px;
 }
-.brand {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #667085;
+.logo {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: 12px;
+  object-fit: contain;
 }
 .runningFoot {
   display: none;
