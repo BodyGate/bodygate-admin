@@ -22,15 +22,25 @@
   gap: 24px;
 }
 .head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
   border-bottom: 2px solid #101828;
   padding-bottom: 16px;
 }
-.brand {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #667085;
+.logo {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+}
+.runningFoot {
+  display: none;
+}
+.load {
+  min-width: 72px;
+  width: 72px;
+  border-left: 1px dashed #d0d5dd;
 }
 .title {
   margin: 4px 0 12px;
@@ -119,6 +129,17 @@
   }
   .toolbar {
     display: none;
+  }
+  /* Ripetuto in fondo a ogni pagina stampata. */
+  .runningFoot {
+    display: block;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    font-size: 11px;
+    color: #667085;
+    text-align: center;
   }
 }
 

@@ -42,7 +42,7 @@ function ExerciseRow({ exercise, index }: { exercise: BuilderExercise; index: nu
       <td className={styles.cell}>{exercise.reps || "—"}</td>
       <td className={styles.cell}>{exercise.rir || "—"}</td>
       <td className={styles.cell}>{restLabel(exercise.rest_seconds)}</td>
-      <td className={styles.cell}>{exercise.target_load || ""}</td>
+      <td className={`${styles.cell} ${styles.load}`}>{exercise.target_load || ""}</td>
     </tr>
   );
 }
@@ -84,8 +84,9 @@ export default function ProgramPrintView({ programId }: { programId: string }) {
       {program ? (
         <article className={styles.sheet}>
           <header className={styles.head}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.logo} src="/brand/logo-body-energy-colore.svg" alt="Body Energy" />
             <div>
-              <div className={styles.brand}>Body Energy</div>
               <h1 className={styles.title}>{program.title}</h1>
               <div className={styles.meta}>
                 {program.customer_name ? <span>Cliente: <strong>{program.customer_name}</strong></span> : null}
@@ -130,7 +131,8 @@ export default function ProgramPrintView({ programId }: { programId: string }) {
             </section>
           ))}
 
-          <footer className={styles.foot}>RIR = ripetizioni che ti restano in riserva a fine serie. Rec. = recupero tra le serie.</footer>
+          <footer className={styles.foot}>RIR = ripetizioni che ti restano in riserva a fine serie. Rec. = recupero tra le serie. Annota il carico usato nella colonna Carico.</footer>
+          <div className={styles.runningFoot}>Body Energy · {program.title}{program.customer_name ? ` · ${program.customer_name}` : ""}</div>
         </article>
       ) : null}
     </div>
