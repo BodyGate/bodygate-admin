@@ -284,6 +284,8 @@ function DayCard({
   );
 }
 
+const DIFFICULTY_LABELS: Record<string, string> = { beginner: "Principiante", intermediate: "Intermedio", advanced: "Avanzato", elite: "Élite" };
+
 function Catalog({
   catalog,
   program,
@@ -300,16 +302,22 @@ function Catalog({
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState("");
   const results = useMemo(() => {
-    // Nella libreria ci sono voci con lo stesso nome e lo stesso attrezzo (video diversi): nel selettore ne compare una sola,
-    // preferendo quella con l'anteprima.
+    // Si scartano solo i doppioni veri: stesso nome, attrezzo, difficoltà e muscoli (cambia solo il video).
+    // Le varianti con difficoltà o muscoli diversi restano entrambe.
     const seen = new Map<string, CatalogExercise>();
     for (const exercise of filterCatalog(catalog, query, muscle)) {
-      const key = `${exercise.name.trim().toLowerCase()}|${formatEquipment(exercise.equipment, 1)}`;
+      const key = [exercise.name.trim().toLowerCase(), formatEquipment(exercise.equipment, 1), exercise.difficulty ?? "", formatMuscles(exercise.muscle_group, 3)].join("|");
       const current = seen.get(key);
       if (!current || (!current.thumbnail_url && exercise.thumbnail_url)) seen.set(key, exercise);
     }
     return [...seen.values()];
   }, [catalog, query, muscle]);
+  // Se due voci hanno lo stesso nome, la riga mostra anche la difficoltà per distinguerle.
+  const sameName = useMemo(() => {
+    const counts = new Map<string, number>();
+    results.forEach((exercise) => counts.set(exercise.name.trim().toLowerCase(), (counts.get(exercise.name.trim().toLowerCase()) ?? 0) + 1));
+    return counts;
+  }, [results]);
   const activeDay = program.days.find((day) => day.key === activeDayKey);
   const inDay = useMemo(() => {
     const counts = new Map<string, number>();
@@ -343,7 +351,8 @@ function Catalog({
         ) : (
           results.slice(0, RENDER_LIMIT).map((exercise) => {
             const count = inDay.get(exercise.id) ?? 0;
-            const details = [formatMuscles(exercise.muscle_group, 2), formatEquipment(exercise.equipment, 1)].filter(Boolean).join(" · ");
+            const difficulty = (sameName.get(exercise.name.trim().toLowerCase()) ?? 0) > 1 ? DIFFICULTY_LABELS[exercise.difficulty ?? ""] : undefined;
+            const details = [formatMuscles(exercise.muscle_group, 2), formatEquipment(exercise.equipment, 1), difficulty].filter(Boolean).join(" · ");
             return (
               <button key={exercise.id} type="button" role="listitem" className={styles.catalogItem} onClick={() => onAdd(exercise)} disabled={full} aria-label={`Aggiungi ${exercise.name}`}>
                 <ExerciseThumb name={exercise.name} thumbnailUrl={exercise.thumbnail_url} videoUrl={exercise.video_url} />
