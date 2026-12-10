@@ -58,6 +58,7 @@ type Props = {
   customerName?: string;
   ptClientId?: string;
   fromId?: string;
+  openShare?: boolean;
 };
 
 const emptyData: TrainingData = { customers: [], programs: [], exercises: [], sessions: [] };
@@ -88,12 +89,12 @@ async function trainingRequest(payload?: Record<string, unknown>) {
   return result;
 }
 
-export default function TrainingPremiumClient({ view, programId, exerciseId, customerId, customerName, ptClientId, fromId }: Props) {
+export default function TrainingPremiumClient({ view, programId, exerciseId, customerId, customerName, ptClientId, fromId, openShare }: Props) {
   if (view === "builder") {
     return (
       <div className={styles.stack}>
         <TrainingNav />
-        <ProgramBuilder programId={programId ?? "new"} customerId={customerId} customerName={customerName} ptClientId={ptClientId} fromId={fromId} />
+        <ProgramBuilder programId={programId ?? "new"} customerId={customerId} customerName={customerName} ptClientId={ptClientId} fromId={fromId} openShare={openShare} />
       </div>
     );
   }
@@ -203,6 +204,8 @@ function ProgramRow({ program, onToggle }: { program: Program; onToggle?: (table
           <BGStatusBadge tone={suspended ? "warning" : "success"}>{suspended ? "Sospesa" : "Attiva"}</BGStatusBadge>
           {onToggle ? (
             <>
+              <BGButton variant="secondary" href={`/training/programs/${program.id}?share=1`}>Invia</BGButton>
+              <BGButton variant="secondary" href={`/training/programs/${program.id}/print`}>PDF</BGButton>
               <BGButton variant="secondary" href={`/training/programs/new?from=${program.id}`}>Duplica</BGButton>
               <BGButton variant="ghost" onClick={() => onToggle("training_programs", program.id, suspended)}>{suspended ? "Riattiva" : "Sospendi"}</BGButton>
             </>
