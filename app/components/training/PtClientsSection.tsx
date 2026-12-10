@@ -7,10 +7,11 @@ import { BGButton, BGEmptyState, BGListRow, BGSection, BGStatusBadge } from "@/c
 import CustomerField from "./CustomerField";
 import PtClientForm from "./PtClientForm";
 import styles from "./training-ui.module.css";
+import { personName } from "../../lib/training/programModel";
 
 export type PtClientRow = { id: string; first_name: string; last_name: string | null; email: string | null; phone: string | null };
 
-const nameOf = (client: PtClientRow) => `${client.first_name} ${client.last_name ?? ""}`.trim();
+const nameOf = (client: PtClientRow) => personName(client) || "Cliente senza nome";
 
 /** Elenco dei clienti PT non iscritti in palestra, con creazione e collegamento a un iscritto. */
 export default function PtClientsSection({ clients: serverClients, programCounts, onReload }: { clients: PtClientRow[]; programCounts: Map<string, number>; onReload: () => void }) {

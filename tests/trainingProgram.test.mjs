@@ -240,3 +240,11 @@ test("nuovo cliente PT: nome obbligatorio, contatti facoltativi ma validi", () =
   assert.deepEqual(ok.value, { first_name: "Anna", last_name: "Bianchi", phone: "+39 333 123 4567", email: "anna@example.it" });
   assert.equal(checkPtClient({ first_name: "Anna" }).ok, true);
 });
+
+import { personName } from "../app/lib/training/programModel.ts";
+test("personName ignora i segnaposto dell'anagrafica", () => {
+  assert.equal(personName({ first_name: "Russottoemanuela", last_name: "-" }), "Russottoemanuela");
+  assert.equal(personName({ first_name: "Mario", last_name: "Rossi" }), "Mario Rossi");
+  assert.equal(personName({ first_name: "-", last_name: " . " }), "");
+  assert.equal(personName(null), "");
+});

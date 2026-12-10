@@ -298,7 +298,17 @@ function Catalog({
 }) {
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState("");
-  const results = useMemo(() => filterCatalog(catalog, query, muscle), [catalog, query, muscle]);
+  const results = useMemo(() => {
+    // Nella libreria ci sono voci con lo stesso nome e lo stesso attrezzo (video diversi): nel selettore ne compare una sola,
+    // preferendo quella con l'anteprima.
+    const seen = new Map<string, CatalogExercise>();
+    for (const exercise of filterCatalog(catalog, query, muscle)) {
+      const key = `${exercise.name.trim().toLowerCase()}|${formatEquipment(exercise.equipment, 1)}`;
+      const current = seen.get(key);
+      if (!current || (!current.thumbnail_url && exercise.thumbnail_url)) seen.set(key, exercise);
+    }
+    return [...seen.values()];
+  }, [catalog, query, muscle]);
   const activeDay = program.days.find((day) => day.key === activeDayKey);
   const inDay = useMemo(() => {
     const counts = new Map<string, number>();
@@ -629,7 +639,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, pt
             <div className={styles.saveInfo}>
               <strong>{totals.days} {totals.days === 1 ? "giorno" : "giorni"}</strong>
               <span>{totals.exercises} {totals.exercises === 1 ? "esercizio" : "esercizi"}</span>
-              {dirty ? <BGStatusBadge tone="warning">Modifiche non salvate</BGStatusBadge> : <BGStatusBadge tone="success">Salvata</BGStatusBadge>}
+              {dirty ? <BGStatusBadge tone="warning">Modifiche non salvate</BGStatusBadge> : isNew ? <BGStatusBadge tone="neutral">Nuova scheda</BGStatusBadge> : <BGStatusBadge tone="success">Salvata</BGStatusBadge>}
               {showIssues && issues.length > 0 ? <BGStatusBadge tone="danger">{issues.length} {issues.length === 1 ? "problema" : "problemi"}</BGStatusBadge> : null}
             </div>
             <div className={styles.saveActions}>
