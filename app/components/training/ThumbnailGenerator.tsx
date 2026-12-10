@@ -98,6 +98,8 @@ export default function ThumbnailGenerator({ onDone }: { onDone: () => void }) {
     return () => { alive = false; cancel.current = true; };
   }, []);
 
+  const autoStarted = useRef(false);
+
   const run = async () => {
     cancel.current = false;
     setPhase("running");
@@ -122,6 +124,16 @@ export default function ThumbnailGenerator({ onDone }: { onDone: () => void }) {
     await refresh();
     onDone();
   };
+
+  // Le immagini mancanti si creano da sole appena si apre la Libreria: nessuno deve ricordarsi di premere il pulsante.
+  // Parte una volta sola; se qualcuno fallisce resta il pulsante per riprovare.
+  useEffect(() => {
+    if (phase === "ready" && missing.length > 0 && !autoStarted.current) {
+      autoStarted.current = true;
+      void run();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, missing]);
 
   if (phase === "loading") return null;
   if (phase === "error") return <BGCard><p className={styles.countNote} role="alert">Anteprime non disponibili: {message}</p></BGCard>;
