@@ -14,7 +14,7 @@ import {
   BGStatGrid,
   BGStatusBadge,
 } from "@/components/bodygate-ui";
-import { LEVELS, MUSCLE_FILTERS, filterCatalog, formatEquipment, formatMuscles, type CatalogExercise } from "../../lib/training/programModel";
+import { LEVELS, MUSCLE_FILTERS, filterCatalog, formatEquipment, formatMuscles, personName, type CatalogExercise } from "../../lib/training/programModel";
 import ProgramBuilder from "./ProgramBuilder";
 import AtlasImport from "./AtlasImport";
 import ThumbnailGenerator from "./ThumbnailGenerator";
@@ -63,7 +63,7 @@ type Props = {
 const emptyData: TrainingData = { customers: [], programs: [], exercises: [], sessions: [] };
 
 const fullName = (customer?: { first_name: string | null; last_name: string | null } | null) =>
-  `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() || "Cliente non assegnato";
+  personName(customer) || (customer ? "Cliente senza nome" : "Cliente non assegnato");
 
 const levelLabel = (level: string | null) => LEVELS.find((item) => item.value === level)?.label ?? null;
 
@@ -225,7 +225,9 @@ function Clients({ customers, ptClients, programs, onReload }: { customers: Cust
   }, [programs]);
   const filtered = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return customers.filter((customer) => {
+    // Le anagrafiche senza un nome vero (solo segnaposto) stanno in fondo, non in cima all'elenco.
+    const named = [...customers].sort((a, b) => Number(!personName(a)) - Number(!personName(b)));
+    return named.filter((customer) => {
       if (!words.length) return true;
       const haystack = `${customer.first_name ?? ""} ${customer.last_name ?? ""} ${customer.email ?? ""} ${customer.phone ?? ""}`.toLowerCase();
       return words.every((word) => haystack.includes(word));

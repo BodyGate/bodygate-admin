@@ -423,11 +423,19 @@ export type ServerProgram = {
   }[] | null;
 };
 
+/** Nome da mostrare: i segnaposto dell'anagrafica ("-", ".") non fanno parte del nome. */
+const cleanNamePart = (value: string | null | undefined) => {
+  const text = (value ?? "").trim();
+  return /^[-–—._\s]*$/.test(text) ? "" : text;
+};
+export const personName = (person: { first_name?: string | null; last_name?: string | null } | null | undefined) =>
+  `${cleanNamePart(person?.first_name)} ${cleanNamePart(person?.last_name)}`.trim();
+
 const bySort = <T extends { sort_order: number | null }>(a: T, b: T) => (a.sort_order ?? 0) - (b.sort_order ?? 0);
 
 export function fromServerProgram(row: ServerProgram): BuilderProgram {
   const person = row.customers ?? row.pt_clients;
-  const customerName = `${person?.first_name ?? ""} ${person?.last_name ?? ""}`.trim();
+  const customerName = personName(person);
   const level = LEVELS.find((item) => item.value === row.level)?.value ?? "";
   const days = [...(row.training_program_days ?? [])].sort(bySort).map((day, dayIndex) => ({
     key: newKey("d"),

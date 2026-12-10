@@ -6,11 +6,12 @@ import { BGInput, BGPickerAnchor, BGPickerMenu, BGPickerNote, BGPickerOption, BG
 
 import PtClientForm from "./PtClientForm";
 import styles from "./training-ui.module.css";
+import { personName } from "../../lib/training/programModel";
 
 export type ClientChoice = { id: string; name: string; kind: "member" | "pt" };
 type Person = { id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null };
 
-const nameOf = (person: Person) => `${person.first_name ?? ""} ${person.last_name ?? ""}`.trim() || "Cliente senza nome";
+const nameOf = (person: Person) => personName(person) || "Cliente senza nome";
 
 /**
  * Sceglie il cliente di una scheda tra gli iscritti e i clienti PT (non iscritti).
