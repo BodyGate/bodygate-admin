@@ -388,3 +388,13 @@ test("sostituisci esercizio: alternative dello stesso muscolo e tipo, mai già p
 function emptyProgramForTest() {
   return { program_id: "", customer_id: "", customer_name: "", title: "", goal: "", level: "", description: "", coach_name: "", starts_at: "", ends_at: "", days: [] };
 }
+
+test("esercizi isometrici (wall sit, plank...) non entrano in una scheda a ripetizioni", () => {
+  const catalog = [...CATALOG, ex("Wall sit", "quadriceps", "bodyweight", F), ex("Plank laterale", "abs", "bodyweight", C)];
+  const names = new Map(catalog.map((e) => [e.id, e.name]));
+  for (const days of [1, 2, 3, 4, 5]) {
+    const result = generateDraft(catalog, { ...base, days });
+    assert.equal(result.ok, true);
+    for (const day of result.days) for (const e of day.exercises) assert.doesNotMatch(names.get(e.exercise_id), /wall sit|plank/i);
+  }
+});
