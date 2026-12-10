@@ -423,8 +423,24 @@ export default function ProgramBuilder({ programId, customerId, customerName, pt
   useEffect(() => {
     if (!dirty || saving) return;
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    // Navigando dentro BodyGate (link del menu, "Schede", PDF...) il browser non avvisa: lo facciamo noi.
+    const leaveGuard = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin || (url.pathname === window.location.pathname && url.search === window.location.search)) return;
+      if (!window.confirm("Hai modifiche non salvate. Se esci le perdi. Vuoi uscire lo stesso?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
+    document.addEventListener("click", leaveGuard, true);
+    return () => {
+      window.removeEventListener("beforeunload", guard);
+      document.removeEventListener("click", leaveGuard, true);
+    };
   }, [dirty, saving]);
 
   const change = useCallback((updater: (current: BuilderProgram) => BuilderProgram) => {
