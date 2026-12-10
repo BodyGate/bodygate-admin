@@ -22,6 +22,7 @@ export default async function TrainingProgramPage({
         customerName={first(query.name)?.slice(0, 80)}
         ptClientId={first(query.pt)}
         fromId={first(query.from)}
+        openShare={first(query.share) === "1"}
       />
     </BGPageShell>
   );

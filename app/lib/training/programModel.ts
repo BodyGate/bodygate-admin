@@ -494,6 +494,15 @@ export const MUSCLE_FILTERS = [
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 /** Filtra il catalogo per gruppo muscolare (opzionale) e per testo libero su nome, muscoli e attrezzo. */
+const NON_STANDARD_EQUIPMENT = new Set(["band", "trx", "med_ball", "bosu", "fitball", "battle_rope"]);
+
+/** Esercizio di forza con attrezzi che la sala ha: il selettore mostra questi, il resto solo su richiesta. */
+export function isStandardExercise(exercise: Pick<CatalogExercise, "category" | "equipment">): boolean {
+  if (exercise.category && exercise.category !== "strength") return false;
+  const equipment = Array.isArray(exercise.equipment) ? exercise.equipment : exercise.equipment ? [exercise.equipment] : [];
+  return !(equipment.length > 0 && equipment.every((item) => NON_STANDARD_EQUIPMENT.has(item)));
+}
+
 export function filterCatalog(catalog: CatalogExercise[], query: string, muscleFilter: string): CatalogExercise[] {
   const filter = MUSCLE_FILTERS.find((item) => item.value === muscleFilter);
   const words = normalize(query).split(/\s+/).filter(Boolean);

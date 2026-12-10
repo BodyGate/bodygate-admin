@@ -248,3 +248,12 @@ test("personName ignora i segnaposto dell'anagrafica", () => {
   assert.equal(personName({ first_name: "-", last_name: " . " }), "");
   assert.equal(personName(null), "");
 });
+
+import { isStandardExercise } from "../app/lib/training/programModel.ts";
+test("il selettore mostra solo forza con attrezzi della sala", () => {
+  assert.equal(isStandardExercise({ category: "strength", equipment: ["machine"] }), true);
+  assert.equal(isStandardExercise({ category: "stretching", equipment: ["bodyweight"] }), false);
+  assert.equal(isStandardExercise({ category: "strength", equipment: ["band"] }), false);
+  assert.equal(isStandardExercise({ category: "strength", equipment: ["band", "dumbbell"] }), true);
+  assert.equal(isStandardExercise({ equipment: null }), true);
+});

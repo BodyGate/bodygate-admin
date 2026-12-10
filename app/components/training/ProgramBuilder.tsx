@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Copy, Link2, Plus, Repeat, Trash2 } from "lucide-react";
 import {
@@ -26,6 +26,7 @@ import {
   emptyProgram,
   filterCatalog,
   formatEquipment,
+  isStandardExercise,
   formatMuscles,
   moveDay,
   moveExercise,
@@ -58,6 +59,7 @@ type Props = {
   customerName?: string;
   /** Cliente PT (non iscritto) da preselezionare. */
   ptClientId?: string;
+  openShare?: boolean;
   /** Id di una scheda da usare come modello: viene copiata senza cliente. */
   fromId?: string;
 };
@@ -298,17 +300,19 @@ function Catalog({
 }) {
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const results = useMemo(() => {
     // Nella libreria ci sono voci con lo stesso nome e lo stesso attrezzo (video diversi): nel selettore ne compare una sola,
     // preferendo quella con l'anteprima.
     const seen = new Map<string, CatalogExercise>();
     for (const exercise of filterCatalog(catalog, query, muscle)) {
+      if (!showAll && !isStandardExercise(exercise)) continue;
       const key = `${exercise.name.trim().toLowerCase()}|${formatEquipment(exercise.equipment, 1)}`;
       const current = seen.get(key);
       if (!current || (!current.thumbnail_url && exercise.thumbnail_url)) seen.set(key, exercise);
     }
     return [...seen.values()];
-  }, [catalog, query, muscle]);
+  }, [catalog, query, muscle, showAll]);
   const activeDay = program.days.find((day) => day.key === activeDayKey);
   const inDay = useMemo(() => {
     const counts = new Map<string, number>();
@@ -335,6 +339,10 @@ function Catalog({
             </button>
           ))}
         </div>
+        <label className={styles.catalogAll}>
+          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+          <span>Mostra anche cardio, mobilità, elastici e altri attrezzi</span>
+        </label>
       </div>
       <div className={styles.catalogList} role="list">
         {results.length === 0 ? (
@@ -362,7 +370,7 @@ function Catalog({
   );
 }
 
-export default function ProgramBuilder({ programId, customerId, customerName, ptClientId, fromId }: Props) {
+export default function ProgramBuilder({ programId, customerId, customerName, ptClientId, fromId, openShare }: Props) {
   const router = useRouter();
   const isNew = programId === "new";
   const [program, setProgram] = useState<BuilderProgram | null>(null);
@@ -425,6 +433,15 @@ export default function ProgramBuilder({ programId, customerId, customerName, pt
       .catch((error) => { if (alive) setLoadError(error instanceof Error ? error.message : "Caricamento non riuscito"); });
     return () => { alive = false; };
   }, [fetchInitial, applyInitial]);
+
+  // "Invia" dall'elenco schede apre direttamente il pannello per il cliente.
+  const shareRequested = useRef(Boolean(openShare));
+  useEffect(() => {
+    if (shareRequested.current && !isNew && program?.program_id) {
+      shareRequested.current = false;
+      setShareOpen(true);
+    }
+  }, [isNew, program?.program_id]);
 
   const issues = useMemo(() => (program ? validateProgram(program) : []), [program]);
   const issuePaths = useMemo(() => new Set(showIssues ? issues.map((issue) => issue.path) : []), [issues, showIssues]);
