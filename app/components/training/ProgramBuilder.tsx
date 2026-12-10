@@ -301,17 +301,8 @@ function Catalog({
 }) {
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState("");
-  const results = useMemo(() => {
-    // Si scartano solo i doppioni veri: stesso nome, attrezzo, difficoltà e muscoli (cambia solo il video).
-    // Le varianti con difficoltà o muscoli diversi restano entrambe.
-    const seen = new Map<string, CatalogExercise>();
-    for (const exercise of filterCatalog(catalog, query, muscle)) {
-      const key = [exercise.name.trim().toLowerCase(), formatEquipment(exercise.equipment, 1), exercise.difficulty ?? "", formatMuscles(exercise.muscle_group, 3)].join("|");
-      const current = seen.get(key);
-      if (!current || (!current.thumbnail_url && exercise.thumbnail_url)) seen.set(key, exercise);
-    }
-    return [...seen.values()];
-  }, [catalog, query, muscle]);
+  // Nessuna voce viene nascosta: anche con lo stesso nome sono dimostrazioni diverse (altro video).
+  const results = useMemo(() => filterCatalog(catalog, query, muscle), [catalog, query, muscle]);
   // Se due voci hanno lo stesso nome, la riga mostra anche la difficoltà per distinguerle.
   const sameName = useMemo(() => {
     const counts = new Map<string, number>();
