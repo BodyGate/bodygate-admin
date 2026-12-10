@@ -86,3 +86,28 @@ test("handler exemptions refer to real exported handlers", () => {
   });
   assert.deepEqual(stale, [], `Eccezioni handler obsolete: ${stale.join(", ")}`);
 });
+
+// Cambiare ruoli, permessi e staff (o importare la libreria) e' roba da amministratore:
+// "manage_staff" ce l'ha anche la reception, e con questo si potrebbe dare permessi in piu'.
+const ADMIN_ONLY = [
+  "staff/permissions-matrix:POST",
+  "staff/create:POST",
+  "staff/update:POST",
+  "staff/create-login:POST",
+  "training/import-atlas:GET",
+  "training/import-atlas:POST",
+];
+
+test("role, permission and staff changes require an administrator", () => {
+  const missing = [];
+  for (const id of ADMIN_ONLY) {
+    const [name, method] = id.split(":");
+    const route = routes.find((r) => r.name === name);
+    assert.ok(route, `Route mancante: ${name}`);
+    const guarded = new RegExp(`export const ${method} = withPermission\\([^;]*adminOnly: true`).test(route.source);
+    // create-login controlla l'amministratore dentro createStaffLogin.
+    const insideLogic = name === "staff/create-login" && route.source.includes("isAdmin: context.isAdmin");
+    if (!guarded && !insideLogic) missing.push(id);
+  }
+  assert.deepEqual(missing, [], `Senza controllo amministratore: ${missing.join(", ")}`);
+});

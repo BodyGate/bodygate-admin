@@ -88,4 +88,4 @@ async function handlePOST(req: Request) {
     );
   }
 }
-export const POST = withPermission("manage_staff", handlePOST);
+export const POST = withPermission("manage_staff", handlePOST, { adminOnly: true });

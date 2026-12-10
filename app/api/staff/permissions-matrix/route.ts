@@ -105,4 +105,4 @@ async function handlePOST(req: Request) {
 
 export const GET = withPermission("manage_staff", handleGET);
 
-export const POST = withPermission("manage_staff", handlePOST);
+export const POST = withPermission("manage_staff", handlePOST, { adminOnly: true });
