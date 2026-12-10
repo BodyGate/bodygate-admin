@@ -301,12 +301,14 @@ function Catalog({
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const hiddenCount = useMemo(() => catalog.filter((exercise) => !isStandardExercise(exercise)).length, [catalog]);
   const results = useMemo(() => {
     // Nella libreria ci sono voci con lo stesso nome e lo stesso attrezzo (video diversi): nel selettore ne compare una sola,
     // preferendo quella con l'anteprima.
     const seen = new Map<string, CatalogExercise>();
     for (const exercise of filterCatalog(catalog, query, muscle)) {
-      if (!showAll && !isStandardExercise(exercise)) continue;
+      // Cercando si cerca in tutto: nascondere serve solo a sfogliare, mai a far "sparire" un esercizio.
+      if (!showAll && !query.trim() && !isStandardExercise(exercise)) continue;
       const key = `${exercise.name.trim().toLowerCase()}|${formatEquipment(exercise.equipment, 1)}`;
       const current = seen.get(key);
       if (!current || (!current.thumbnail_url && exercise.thumbnail_url)) seen.set(key, exercise);
@@ -341,7 +343,7 @@ function Catalog({
         </div>
         <label className={styles.catalogAll}>
           <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-          <span>Mostra anche cardio, mobilità, elastici e altri attrezzi</span>
+          <span>Mostra anche cardio, mobilità, elastici e altri attrezzi ({hiddenCount})</span>
         </label>
       </div>
       <div className={styles.catalogList} role="list">
