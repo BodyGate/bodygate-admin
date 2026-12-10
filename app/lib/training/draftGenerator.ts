@@ -131,6 +131,9 @@ function familyOf(text: string) {
   return text
     .replace(/^scrollate/, "shrug")
     .replace(/^pressa\b/, "leg press")
+    .replace(/^(pec deck|croci|chest fly|butterfly)\b.*$/, "fly petto")
+    .replace(/^calf\b.*$/, "calf")
+    .replace(/^(pullover|pulldown a (braccia tese|braccio teso))\b.*$/, "pullover")
     .replace(/^(hack squat|squat al multipower|squat alla macchina guidata)\b/, "squat guidato")
     .replace(/\b(con|alla|al|ai|a|in|da|su|per|di|del|dei)\b.*$/, "")
     .replace(/\(.*?\)/g, "")
@@ -157,7 +160,7 @@ export function groupOfExercise(exercise: Pick<CatalogExercise, "name" | "muscle
 }
 
 /** Esercizi troppo particolari o rischiosi per una bozza automatica: l'istruttore può sempre aggiungerli a mano. */
-const EXOTIC = /marcia|sissy|svend|chopper|jefferson|zercher|gorilla|renegade|thruster|tergicristallo|ab roller|ab wheel|landmine|\bkas\b|dietro la nuca|wood ?chop|cable (lift|low)|negative|a contatto|salita sul box|passo indietro|kettlebell swing|swing con|pendulum|reverse hack|contrazione|frog pump|fire hydrant|iperestensioni inverse|ponte \(|tenuta|calcio|wall sit|plank|isometric|isometri|\bhold\b|statico|statica/;
+const EXOTIC = /marcia|sissy|svend|chopper|jefferson|zercher|gorilla|renegade|thruster|tergicristallo|ab roller|ab wheel|landmine|\bkas\b|dietro la nuca|wood ?chop|cable (lift|low)|negative|a contatto|salita sul box|passo indietro|kettlebell swing|swing con|pendulum|reverse hack|contrazione|frog pump|fire hydrant|iperestensioni inverse|ponte \(|tenuta|calcio|wall sit|plank|isometric|isometri|\bhold\b|statico|statica|shrug|scrollate/;
 
 function toCandidate(exercise: CatalogExercise): Candidate | null {
   if (exercise.category && exercise.category !== "strength") return null;
@@ -172,7 +175,8 @@ function toCandidate(exercise: CatalogExercise): Candidate | null {
   return {
     exercise,
     group,
-    kind: exercise.mechanics === "compound" ? "fondamentale" : "complementare",
+    // I piegamenti sono una spinta come le panche, anche se la libreria li segna come isolamento.
+    kind: exercise.mechanics === "compound" || /^(push-up|piegament|flession)/.test(text) ? "fondamentale" : "complementare",
     text,
     equipment,
     difficulty: exercise.difficulty ?? "intermediate",
@@ -665,10 +669,16 @@ function trimOneSet(lines: Line[]): boolean {
 function removeLeastImportant(lines: Line[]) {
   const countByGroup = new Map<MuscleGroup, number>();
   lines.forEach((l) => countByGroup.set(l.candidate.group, (countByGroup.get(l.candidate.group) ?? 0) + 1));
+  // Si toglie dal gruppo che ne ha di più (a parità, l'ultimo): così il femorale o il polpaccio con un solo
+  // complementare non perdono l'esercizio mentre le spalle ne hanno quattro.
+  let victim = -1;
+  let victimCount = 1;
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     const line = lines[i];
-    if (line.kind === "complementare" && (countByGroup.get(line.candidate.group) ?? 0) > 1) { lines.splice(i, 1); return; }
+    const count = countByGroup.get(line.candidate.group) ?? 0;
+    if (line.kind === "complementare" && count > victimCount) { victim = i; victimCount = count; }
   }
+  if (victim >= 0) { lines.splice(victim, 1); return; }
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     if (lines[i].kind === "complementare") { lines.splice(i, 1); return; }
   }

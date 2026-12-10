@@ -398,3 +398,20 @@ test("esercizi isometrici (wall sit, plank...) non entrano in una scheda a ripet
     for (const day of result.days) for (const e of day.exercises) assert.doesNotMatch(names.get(e.exercise_id), /wall sit|plank/i);
   }
 });
+
+test("catalogo reale: niente doppioni dello stesso movimento (fly petto, polpacci, pullover), niente shrug, femorali con leg curl", () => {
+  const duplicates = [/^(pec deck|croci|chest fly|butterfly)/i, /^calf/i, /^(pullover|pulldown a braccia? tes)/i];
+  for (const profile of [...PROFILES, { level: "intermedio", goal: "ricomposizione", days: 4, sessionMinutes: 60 }]) {
+    const result = realDraft(profile);
+    for (const day of result.days) {
+      for (const re of duplicates) {
+        const found = day.exercises.filter((e) => re.test(e.name));
+        assert.ok(found.length <= 1, `${day.title}: ${found.map((e) => e.name).join(" + ")} (${JSON.stringify(profile)})`);
+      }
+      assert.ok(!day.exercises.some((e) => /shrug|scrollate/i.test(e.name)), `${day.title}: shrug`);
+    }
+  }
+  const four = realDraft({ level: "intermedio", goal: "ricomposizione", days: 4, sessionMinutes: 60 });
+  const legDay = four.days.find((d) => /femorali/i.test(d.title));
+  assert.ok(legDay.exercises.some((e) => /^leg curl/i.test(e.name)), "il giorno dei femorali non ha il leg curl");
+});
