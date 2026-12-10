@@ -19,6 +19,7 @@ import ProgramBuilder from "./ProgramBuilder";
 import AtlasImport from "./AtlasImport";
 import ThumbnailGenerator from "./ThumbnailGenerator";
 import ExerciseThumb from "./ExerciseThumb";
+import PtClientsSection from "./PtClientsSection";
 import TrainingNav from "./TrainingNav";
 import styles from "./training-ui.module.css";
 
@@ -26,6 +27,7 @@ type Customer = { id: string; first_name: string | null; last_name: string | nul
 type Program = {
   id: string;
   customer_id: string | null;
+  pt_client_id?: string | null;
   title: string;
   goal: string | null;
   level: string | null;
@@ -33,6 +35,7 @@ type Program = {
   is_active: boolean | null;
   created_at: string;
   customers?: { first_name: string | null; last_name: string | null } | null;
+  pt_clients?: { first_name: string | null; last_name: string | null } | null;
 };
 type Exercise = CatalogExercise & {
   instructions?: string[] | string | null;
@@ -42,7 +45,8 @@ type Exercise = CatalogExercise & {
   is_active?: boolean | null;
 };
 type Session = { id: string; status: string | null; started_at: string | null; completed_at: string | null; created_at: string | null };
-type TrainingData = { customers: Customer[]; customers_total?: number; programs: Program[]; exercises: Exercise[]; sessions: Session[] };
+type PtClient = { id: string; first_name: string; last_name: string | null; email: string | null; phone: string | null };
+type TrainingData = { customers: Customer[]; customers_total?: number; pt_clients?: PtClient[]; programs: Program[]; exercises: Exercise[]; sessions: Session[] };
 
 export type TrainingView = "dashboard" | "clients" | "programs" | "library" | "exercise" | "sessions" | "builder";
 
@@ -52,6 +56,7 @@ type Props = {
   exerciseId?: string;
   customerId?: string;
   customerName?: string;
+  ptClientId?: string;
   fromId?: string;
 };
 
@@ -83,12 +88,12 @@ async function trainingRequest(payload?: Record<string, unknown>) {
   return result;
 }
 
-export default function TrainingPremiumClient({ view, programId, exerciseId, customerId, customerName, fromId }: Props) {
+export default function TrainingPremiumClient({ view, programId, exerciseId, customerId, customerName, ptClientId, fromId }: Props) {
   if (view === "builder") {
     return (
       <div className={styles.stack}>
         <TrainingNav />
-        <ProgramBuilder programId={programId ?? "new"} customerId={customerId} customerName={customerName} fromId={fromId} />
+        <ProgramBuilder programId={programId ?? "new"} customerId={customerId} customerName={customerName} ptClientId={ptClientId} fromId={fromId} />
       </div>
     );
   }
@@ -151,7 +156,7 @@ function TrainingBrowser({ view, exerciseId }: { view: Exclude<TrainingView, "bu
       {notice ? <BGCard variant="danger" role="alert">{notice}</BGCard> : null}
       {loading && data === emptyData ? <BGCard variant="soft">Caricamento…</BGCard> : null}
       {view === "dashboard" && <Dashboard data={data} />}
-      {view === "clients" && <Clients customers={data.customers} programs={data.programs} />}
+      {view === "clients" && <Clients customers={data.customers} ptClients={data.pt_clients ?? []} programs={data.programs} onReload={load} />}
       {view === "programs" && <Programs programs={data.programs} onToggle={toggle} />}
       {view === "library" && <Library exercises={data.exercises} onToggle={toggle} onReload={load} />}
       {view === "exercise" && <ExerciseDetail exercise={data.exercises.find((item) => item.id === exerciseId)} loading={loading} />}
@@ -186,7 +191,7 @@ function Dashboard({ data }: { data: TrainingData }) {
 
 function ProgramRow({ program, onToggle }: { program: Program; onToggle?: (table: "training_programs", id: string, isActive: boolean) => void }) {
   const level = levelLabel(program.level);
-  const meta = [fullName(program.customers), program.goal, formatDate(program.created_at)].filter(Boolean).join(" · ");
+  const meta = [fullName(program.customers ?? program.pt_clients), program.goal, formatDate(program.created_at)].filter(Boolean).join(" · ");
   const suspended = program.is_active === false;
   return (
     <BGListRow
@@ -208,11 +213,14 @@ function ProgramRow({ program, onToggle }: { program: Program; onToggle?: (table
   );
 }
 
-function Clients({ customers, programs }: { customers: Customer[]; programs: Program[] }) {
+function Clients({ customers, ptClients, programs, onReload }: { customers: Customer[]; ptClients: PtClient[]; programs: Program[]; onReload: () => void }) {
   const [query, setQuery] = useState("");
   const counts = useMemo(() => {
     const map = new Map<string, number>();
-    programs.forEach((program) => { if (program.customer_id) map.set(program.customer_id, (map.get(program.customer_id) ?? 0) + 1); });
+    programs.forEach((program) => {
+      const owner = program.customer_id ?? program.pt_client_id;
+      if (owner) map.set(owner, (map.get(owner) ?? 0) + 1);
+    });
     return map;
   }, [programs]);
   const filtered = useMemo(() => {
@@ -225,7 +233,9 @@ function Clients({ customers, programs }: { customers: Customer[]; programs: Pro
   }, [customers, query]);
   const visible = filtered.slice(0, 50);
   return (
-    <BGSection title="Elenco atleti" description={`${customers.length} clienti`}>
+    <>
+    <PtClientsSection clients={ptClients} programCounts={counts} onReload={onReload} />
+    <BGSection title="Elenco atleti" description={`${customers.length} clienti iscritti`}>
       <BGInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca per nome, telefono o email…" aria-label="Cerca atleta" />
       {visible.length === 0 ? (
         <BGEmptyState title="Nessun atleta trovato" description="Controlla il nome o prova con il telefono." />
@@ -250,6 +260,7 @@ function Clients({ customers, programs }: { customers: Customer[]; programs: Pro
       )}
       {filtered.length > visible.length ? <p className={styles.countNote}>Mostrati {visible.length} di {filtered.length}: affina la ricerca.</p> : null}
     </BGSection>
+    </>
   );
 }
 
@@ -261,7 +272,7 @@ function Programs({ programs, onToggle }: { programs: Program[]; onToggle: (tabl
     if (status === "active" && program.is_active === false) return false;
     if (status === "suspended" && program.is_active !== false) return false;
     if (!words.length) return true;
-    const haystack = `${program.title} ${program.goal ?? ""} ${fullName(program.customers)} ${program.coach_name ?? ""}`.toLowerCase();
+    const haystack = `${program.title} ${program.goal ?? ""} ${fullName(program.customers ?? program.pt_clients)} ${program.coach_name ?? ""}`.toLowerCase();
     return words.every((word) => haystack.includes(word));
   });
   return (

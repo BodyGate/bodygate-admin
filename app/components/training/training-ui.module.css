@@ -166,6 +166,14 @@
 .span6 { grid-column: span 6; }
 .span4 { grid-column: span 4; }
 .span3 { grid-column: span 3; }
+.dateRange {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 260px));
+  gap: 12px;
+}
+.dateRange input {
+  width: 100%;
+}
 
 .field {
   display: grid;
@@ -258,23 +266,24 @@
   font-size: 14px;
 }
 
-/* ---- Esercizio: griglia allineata a colonne fisse ---- */
-.exHeader,
+/* ---- Esercizio: riga su più righe, sempre dentro il riquadro ----
+   1) numero, miniatura e nome, azioni  2) serie, ripetizioni, recupero, RIR, carico, tipo  3) note */
 .exRow {
   display: grid;
-  grid-template-columns: 28px minmax(170px, 1fr) 60px 84px 80px 64px 84px 128px 180px;
-  column-gap: 10px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 10px;
   align-items: center;
 }
-.exHeader {
-  padding: 10px 0 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
+.exFields {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(128px, 1.7fr);
+  gap: 10px;
 }
 .exItem {
+  container-type: inline-size;
   position: relative;
   padding: 10px 0;
   border-top: 1px solid var(--border);
@@ -291,22 +300,32 @@
   color: var(--danger);
 }
 .exNum {
+  grid-column: 1;
+  grid-row: 1;
   color: var(--muted);
   font-weight: 700;
   font-size: 13px;
   text-align: center;
 }
 .exName {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.exNameText {
   min-width: 0;
   display: grid;
   gap: 2px;
 }
-.exName strong {
+.exNameText strong {
   font-size: 14px;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.exName span {
+.exNameText span {
   font-size: 12px;
   color: var(--muted);
 }
@@ -315,20 +334,31 @@
   display: block;
 }
 .exCellLabel {
-  display: none;
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .exActions {
+  grid-column: 3;
+  grid-row: 1;
   display: flex;
   justify-content: flex-end;
   gap: 4px;
 }
 .exNotes {
   grid-column: 2 / -1;
-  margin-top: 8px;
+  grid-row: 3;
+}
+.exNotes input {
+  width: 100%;
 }
 .supersetTag {
   grid-column: 2 / -1;
-  margin-top: 6px;
+  grid-row: 4;
   font-size: 12px;
   font-weight: 700;
   color: var(--accent);
@@ -529,35 +559,6 @@
 }
 
 @media (max-width: 1100px) {
-  .exHeader {
-    display: none;
-  }
-  .exRow {
-    grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-    row-gap: 10px;
-  }
-  .exName {
-    grid-column: 2 / -1;
-  }
-  .exCell {
-    grid-column: span 1;
-  }
-  .exCellLabel {
-    display: block;
-    margin-bottom: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .exCellWide {
-    grid-column: 2 / -1;
-  }
-  .exActions {
-    grid-column: 2 / -1;
-    justify-content: flex-start;
-  }
   .detailGrid {
     grid-template-columns: 1fr;
   }
@@ -616,3 +617,86 @@
 .swapTitle { font-size: 12px; font-weight: 600; color: var(--muted); }
 .swapEmpty { font-size: 13px; color: var(--muted); }
 .swapList { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* La riga si adatta alla larghezza del riquadro, non a quella dello schermo. */
+@container (max-width: 560px) {
+  .exFields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.sharePanel {
+  display: grid;
+  gap: 12px;
+}
+.shareHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shareText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.shareActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shareLink {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.shareError {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #b42318;
+}
+
+.ptForm {
+  display: grid;
+  gap: 12px;
+}
+.ptFormHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ptFormGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ptFormField {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ptFormField input {
+  width: 100%;
+}
+.pickerBadge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+@media (max-width: 560px) {
+  .ptFormGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.linkBox {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 12px;
+}

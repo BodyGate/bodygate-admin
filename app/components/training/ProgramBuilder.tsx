@@ -9,11 +9,6 @@ import {
   BGEmptyState,
   BGInput,
   BGPageHeader,
-  BGPickerAnchor,
-  BGPickerMenu,
-  BGPickerNote,
-  BGPickerOption,
-  BGPickerSelected,
   BGSection,
   BGSelect,
   BGStatusBadge,
@@ -48,9 +43,11 @@ import {
   type CatalogExercise,
   type ValidationIssue,
 } from "../../lib/training/programModel";
+import CustomerField from "./CustomerField";
 import DraftGeneratorPanel from "./DraftGeneratorPanel";
 import ExerciseThumb from "./ExerciseThumb";
 import ProgramAnalysis from "./ProgramAnalysis";
+import ShareSheetPanel from "./ShareSheetPanel";
 import styles from "./training-ui.module.css";
 
 type Props = {
@@ -59,11 +56,11 @@ type Props = {
   /** Cliente da preselezionare (arriva dalla pagina Atleti). */
   customerId?: string;
   customerName?: string;
+  /** Cliente PT (non iscritto) da preselezionare. */
+  ptClientId?: string;
   /** Id di una scheda da usare come modello: viene copiata senza cliente. */
   fromId?: string;
 };
-
-type CustomerOption = { id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null };
 
 const RENDER_LIMIT = 60;
 
@@ -83,72 +80,6 @@ function Field({ label, hint, error, className = "", children }: { label: string
       {children}
       {error ? <span className={styles.fieldError}>{error}</span> : hint ? <span className={styles.fieldHint}>{hint}</span> : null}
     </div>
-  );
-}
-
-function CustomerField({ value, onChange, invalid }: { value: { id: string; name: string } | null; onChange: (customer: { id: string; name: string } | null) => void; invalid: boolean }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<CustomerOption[]>([]);
-  const [searching, setSearching] = useState(false);
-
-  useEffect(() => {
-    const text = query.trim();
-    if (text.length < 2) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setSearching(true);
-      try {
-        const result = await api<{ customers: CustomerOption[] }>(`/api/training?customers=${encodeURIComponent(text)}`);
-        if (!cancelled) setResults(result.ok ? result.customers : []);
-      } catch {
-        if (!cancelled) setResults([]);
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
-
-  if (value) {
-    return <BGPickerSelected label={value.name} onClear={() => { onChange(null); setQuery(""); setResults([]); }} />;
-  }
-
-  const showMenu = query.trim().length >= 2;
-  return (
-    <BGPickerAnchor>
-      <BGInput
-        value={query}
-        className={invalid ? styles.invalid : ""}
-        onChange={(event) => { setQuery(event.target.value); if (event.target.value.trim().length < 2) setResults([]); }}
-        placeholder="Cerca per nome, telefono o email…"
-        aria-label="Cerca cliente"
-        autoComplete="off"
-      />
-      {showMenu && (
-        <BGPickerMenu>
-          {searching ? (
-            <BGPickerNote>Ricerca in corso…</BGPickerNote>
-          ) : results.length === 0 ? (
-            <BGPickerNote>Nessun cliente attivo trovato.</BGPickerNote>
-          ) : (
-            results.map((customer) => {
-              const name = `${customer.first_name ?? ""} ${customer.last_name ?? ""}`.trim() || "Cliente senza nome";
-              return (
-                <BGPickerOption
-                  key={customer.id}
-                  title={name}
-                  meta={customer.phone || customer.email}
-                  onSelect={() => { onChange({ id: customer.id, name }); setResults([]); setQuery(""); }}
-                />
-              );
-            })
-          )}
-        </BGPickerMenu>
-      )}
-    </BGPickerAnchor>
   );
 }
 
@@ -215,36 +146,41 @@ function ExerciseRow({
       <div className={styles.exRow}>
         <span className={styles.exNum}>{index + 1}</span>
         <div className={styles.exName}>
-          <strong>{exercise.name}</strong>
-          {exercise.muscle ? <span>{exercise.muscle}</span> : null}
+          <ExerciseThumb name={exercise.name} thumbnailUrl={exercise.thumbnail_url} videoUrl={exercise.video_url} />
+          <div className={styles.exNameText}>
+            <strong>{exercise.name}</strong>
+            {exercise.muscle ? <span>{exercise.muscle}</span> : null}
+          </div>
         </div>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Serie</span>
-          <BGInput compact="sm" inputMode="numeric" value={exercise.sets} onChange={(e) => onChange({ sets: e.target.value })} aria-label={`Serie, ${exercise.name}`} maxLength={5} />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Ripetizioni</span>
-          <BGInput compact="sm" value={exercise.reps} onChange={(e) => onChange({ reps: e.target.value })} aria-label={`Ripetizioni, ${exercise.name}`} maxLength={LIMITS.maxReps} placeholder="8-10" />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Recupero (s)</span>
-          <BGInput compact="sm" inputMode="numeric" value={exercise.rest_seconds} onChange={(e) => onChange({ rest_seconds: e.target.value })} aria-label={`Recupero in secondi, ${exercise.name}`} maxLength={4} />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>RIR</span>
-          <BGInput compact="sm" value={exercise.rir} onChange={(e) => onChange({ rir: e.target.value })} aria-label={`RIR, ${exercise.name}`} maxLength={LIMITS.maxRir} />
-        </label>
-        <label className={styles.exCell}>
-          <span className={styles.exCellLabel}>Carico</span>
-          <BGInput compact="sm" value={exercise.target_load} onChange={(e) => onChange({ target_load: e.target.value })} aria-label={`Carico, ${exercise.name}`} maxLength={LIMITS.maxLoad} placeholder="kg" />
-        </label>
-        <label className={`${styles.exCell} ${styles.exCellWide}`}>
-          <span className={styles.exCellLabel}>Tipo</span>
-          <BGSelect value={exercise.kind} onChange={(e) => onChange({ kind: e.target.value as BuilderExercise["kind"] })} aria-label={`Tipo, ${exercise.name}`}>
-            <option value="">—</option>
-            {EXERCISE_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
-          </BGSelect>
-        </label>
+        <div className={styles.exFields}>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Serie</span>
+            <BGInput compact="sm" inputMode="numeric" value={exercise.sets} onChange={(e) => onChange({ sets: e.target.value })} aria-label={`Serie, ${exercise.name}`} maxLength={5} />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Ripetizioni</span>
+            <BGInput compact="sm" value={exercise.reps} onChange={(e) => onChange({ reps: e.target.value })} aria-label={`Ripetizioni, ${exercise.name}`} maxLength={LIMITS.maxReps} placeholder="8-10" />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Recupero (s)</span>
+            <BGInput compact="sm" inputMode="numeric" value={exercise.rest_seconds} onChange={(e) => onChange({ rest_seconds: e.target.value })} aria-label={`Recupero in secondi, ${exercise.name}`} maxLength={4} />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>RIR</span>
+            <BGInput compact="sm" value={exercise.rir} onChange={(e) => onChange({ rir: e.target.value })} aria-label={`RIR, ${exercise.name}`} maxLength={LIMITS.maxRir} />
+          </label>
+          <label className={styles.exCell}>
+            <span className={styles.exCellLabel}>Carico</span>
+            <BGInput compact="sm" value={exercise.target_load} onChange={(e) => onChange({ target_load: e.target.value })} aria-label={`Carico, ${exercise.name}`} maxLength={LIMITS.maxLoad} placeholder="kg" />
+          </label>
+          <label className={`${styles.exCell} ${styles.exCellWide}`}>
+            <span className={styles.exCellLabel}>Tipo</span>
+            <BGSelect value={exercise.kind} onChange={(e) => onChange({ kind: e.target.value as BuilderExercise["kind"] })} aria-label={`Tipo, ${exercise.name}`}>
+              <option value="">—</option>
+              {EXERCISE_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
+            </BGSelect>
+          </label>
+        </div>
         <div className={styles.exActions}>
           <IconButton label="Sposta su" onClick={() => onMove(-1)} disabled={index === 0}><ArrowUp /></IconButton>
           <IconButton label="Sposta giù" onClick={() => onMove(1)} disabled={isLast}><ArrowDown /></IconButton>
@@ -323,9 +259,6 @@ function DayCard({
           <div className={styles.dayEmpty}>Nessun esercizio. Scegline uno dal catalogo a destra: verrà aggiunto a questo giorno.</div>
         ) : (
           <>
-            <div className={`${styles.exHeader} ${styles.exRow}`} aria-hidden="true">
-              <span>#</span><span>Esercizio</span><span>Serie</span><span>Ripetiz.</span><span>Rec. (s)</span><span>RIR</span><span>Carico</span><span>Tipo</span><span />
-            </div>
             {day.exercises.map((exercise, exerciseIndex) => (
               <ExerciseRow
                 key={exercise.key}
@@ -419,7 +352,7 @@ function Catalog({
   );
 }
 
-export default function ProgramBuilder({ programId, customerId, customerName, fromId }: Props) {
+export default function ProgramBuilder({ programId, customerId, customerName, ptClientId, fromId }: Props) {
   const router = useRouter();
   const isNew = programId === "new";
   const [program, setProgram] = useState<BuilderProgram | null>(null);
@@ -428,6 +361,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [showIssues, setShowIssues] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [activeDayKey, setActiveDayKey] = useState("");
   const [snapshot, setSnapshot] = useState("");
 
@@ -446,16 +380,17 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
     if (programResult) {
       next = programResult.program;
     } else if (templateResult) {
-      next = { ...templateResult.program, program_id: "", customer_id: "", customer_name: "", title: `${templateResult.program.title} (copia)`.slice(0, LIMITS.maxTitle), starts_at: "", ends_at: "" };
+      next = { ...templateResult.program, program_id: "", customer_id: "", pt_client_id: "", customer_name: "", title: `${templateResult.program.title} (copia)`.slice(0, LIMITS.maxTitle), starts_at: "", ends_at: "" };
     } else {
       next = emptyProgram();
     }
     if (isNew) {
-      if (customerId) { next.customer_id = customerId; next.customer_name = customerName || ""; }
+      if (customerId) { next.customer_id = customerId; next.pt_client_id = ""; next.customer_name = customerName || ""; }
+      else if (ptClientId) { next.pt_client_id = ptClientId; next.customer_id = ""; next.customer_name = customerName || ""; }
       if (!next.coach_name) next.coach_name = catalogResult.staff_name || "";
     }
     return { catalog: catalogResult.exercises, program: next };
-  }, [isNew, programId, customerId, customerName, fromId]);
+  }, [isNew, programId, customerId, customerName, ptClientId, fromId]);
 
   const applyInitial = useCallback((result: { catalog: CatalogExercise[]; program: BuilderProgram }) => {
     setLoadError(null);
@@ -560,10 +495,11 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
         actions={
           <>
             <BGButton href="/training/programs" variant="secondary">Schede</BGButton>
-            <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
           </>
         }
       />
+
+      {shareOpen && program.program_id ? <ShareSheetPanel programId={program.program_id} customerName={program.customer_name} onClose={() => setShareOpen(false)} /> : null}
 
       {notice ? <BGCard variant={notice.tone === "success" ? "success" : "danger"} role="status">{notice.text}</BGCard> : null}
 
@@ -573,8 +509,13 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
             <div className={styles.formGrid}>
               <Field label="Cliente" className={styles.span6} error={showIssues ? customerIssue?.message : undefined}>
                 <CustomerField
-                  value={program.customer_id ? { id: program.customer_id, name: program.customer_name || "Cliente selezionato" } : null}
-                  onChange={(customer) => change((current) => ({ ...current, customer_id: customer?.id ?? "", customer_name: customer?.name ?? "" }))}
+                  value={program.customer_id || program.pt_client_id ? { id: program.customer_id || program.pt_client_id, name: program.customer_name || "Cliente selezionato", kind: program.pt_client_id ? "pt" : "member" } : null}
+                  onChange={(client) => change((current) => ({
+                    ...current,
+                    customer_id: client?.kind === "member" ? client.id : "",
+                    pt_client_id: client?.kind === "pt" ? client.id : "",
+                    customer_name: client?.name ?? "",
+                  }))}
                   invalid={showIssues && Boolean(customerIssue)}
                 />
               </Field>
@@ -590,14 +531,14 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
                   ))}
                 </div>
               </Field>
-              <Field label="Obiettivo" className={styles.span4}>
+              <Field label="Obiettivo" className={styles.span6}>
                 <BGInput value={program.goal} onChange={(e) => change((current) => ({ ...current, goal: e.target.value }))} maxLength={LIMITS.maxGoal} placeholder="Es. Ipertrofia" />
               </Field>
-              <Field label="Istruttore" className={styles.span4}>
+              <Field label="Istruttore" className={styles.span6}>
                 <BGInput value={program.coach_name} onChange={(e) => change((current) => ({ ...current, coach_name: e.target.value }))} maxLength={80} />
               </Field>
-              <Field label="Periodo" className={styles.span4} error={showIssues ? datesIssue?.message : undefined}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <Field label="Periodo" className={styles.span12} error={showIssues ? datesIssue?.message : undefined}>
+                <div className={styles.dateRange}>
                   <BGInput type="date" value={program.starts_at} onChange={(e) => change((current) => ({ ...current, starts_at: e.target.value }))} aria-label="Inizio" />
                   <BGInput type="date" value={program.ends_at} onChange={(e) => change((current) => ({ ...current, ends_at: e.target.value }))} aria-label="Fine" />
                 </div>
@@ -676,6 +617,8 @@ export default function ProgramBuilder({ programId, customerId, customerName, fr
               {showIssues && issues.length > 0 ? <BGStatusBadge tone="danger">{issues.length} {issues.length === 1 ? "problema" : "problemi"}</BGStatusBadge> : null}
             </div>
             <div className={styles.saveActions}>
+              {!isNew && program.program_id && !dirty ? <BGButton variant="secondary" onClick={() => setShareOpen(true)}>Invia al cliente</BGButton> : null}
+              {!isNew && program.program_id && !dirty ? <BGButton href={`/training/programs/${program.program_id}/print`} variant="secondary">PDF per il cliente</BGButton> : null}
               <BGButton onClick={() => void save()} disabled={saving}>{saving ? "Salvataggio…" : "Salva scheda"}</BGButton>
             </div>
           </div>

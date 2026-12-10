@@ -20,6 +20,7 @@ export default async function TrainingProgramPage({
         programId={id}
         customerId={first(query.customer)}
         customerName={first(query.name)?.slice(0, 80)}
+        ptClientId={first(query.pt)}
         fromId={first(query.from)}
       />
     </BGPageShell>

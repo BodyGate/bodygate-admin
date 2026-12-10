@@ -4,8 +4,12 @@ import test from "node:test";
 import {
   LIMITS,
   addDay,
+  PROGRAM_SELECT,
   addExercise,
+  checkPtClient,
   duplicateDay,
+  emptyExercise,
+  replaceExercise,
   emptyProgram,
   formatMuscles,
   fromServerProgram,
@@ -173,4 +177,66 @@ test("il catalogo si filtra per testo, accenti e gruppo muscolare", () => {
   assert.deepEqual(filterCatalog(CATALOG, "manubri", "").map((e) => e.id), ["c"]);
   assert.deepEqual(filterCatalog(CATALOG, "", "back").map((e) => e.id), ["b"]);
   assert.deepEqual(filterCatalog(CATALOG, "panca", "legs").map((e) => e.id), []);
+});
+
+test("immagine e video dell'esercizio arrivano nella scheda salvata, nell'aggiunta e nella sostituzione", () => {
+  const thumb = "https://x.test/t.jpg";
+  const video = "https://x.test/v.mp4";
+  const loaded = fromServerProgram({
+    id: "11111111-1111-4111-8111-111111111111",
+    customer_id: null, title: "T", description: null, coach_name: null, goal: null, level: null, starts_at: null, ends_at: null,
+    training_program_days: [{ day_name: "G1", sort_order: 1, training_day_exercises: [{
+      exercise_id: "22222222-2222-4222-8222-222222222222", sort_order: 1, sets: "3", reps: "10", rir: null, rest_seconds: 90, target_load: null,
+      notes: null, exercise_kind: null, superset_with_next: false, exercises: { name: "Squat", muscle_group: ["quadriceps"], thumbnail_url: thumb, video_url: video },
+    }] }],
+  });
+  assert.equal(loaded.days[0].exercises[0].thumbnail_url, thumb);
+  assert.equal(loaded.days[0].exercises[0].video_url, video);
+
+  const added = emptyExercise({ id: "33333333-3333-4333-8333-333333333333", name: "Leg press", thumbnail_url: thumb, video_url: null });
+  assert.equal(added.thumbnail_url, thumb);
+
+  const replaced = replaceExercise(loaded, loaded.days[0].key, loaded.days[0].exercises[0].key, { id: "33333333-3333-4333-8333-333333333333", name: "Leg press", thumbnail_url: "https://x.test/n.jpg", video_url: null });
+  assert.equal(replaced.days[0].exercises[0].thumbnail_url, "https://x.test/n.jpg");
+  assert.equal(replaced.days[0].exercises[0].video_url, null);
+});
+
+const PT = "44444444-4444-4444-8444-444444444444";
+
+test("una scheda puo' essere di un cliente PT senza iscrizione", () => {
+  const program = { ...valid(), customer_id: "", pt_client_id: PT };
+  assert.deepEqual(validateProgram(program), []);
+  const payload = toPayload(program);
+  assert.equal(payload.pt_client_id, PT);
+  assert.equal(payload.customer_id, "");
+});
+
+test("serve un cliente, e uno solo", () => {
+  assert.ok(validateProgram({ ...valid(), customer_id: "", pt_client_id: "" }).some((i) => i.path === "customer"));
+  assert.ok(validateProgram({ ...valid(), customer_id: CUSTOMER, pt_client_id: PT }).some((i) => i.path === "customer"));
+});
+
+test("riaprendo la scheda di un cliente PT si vede il suo nome", () => {
+  const program = fromServerProgram({
+    id: "55555555-5555-4555-8555-555555555555", customer_id: null, pt_client_id: PT,
+    title: "T", description: null, coach_name: null, goal: null, level: null, starts_at: null, ends_at: null,
+    pt_clients: { first_name: "Anna", last_name: "Bianchi" }, training_program_days: [],
+  });
+  assert.equal(program.customer_name, "Anna Bianchi");
+  assert.equal(program.pt_client_id, PT);
+  assert.equal(program.customer_id, "");
+});
+
+test("la lettura della scheda include anche i clienti PT", () => {
+  assert.match(PROGRAM_SELECT, /pt_clients\(first_name,last_name\)/);
+});
+
+test("nuovo cliente PT: nome obbligatorio, contatti facoltativi ma validi", () => {
+  assert.equal(checkPtClient({ first_name: "  " }).ok, false);
+  assert.equal(checkPtClient({ first_name: "Anna", phone: "abc" }).ok, false);
+  assert.equal(checkPtClient({ first_name: "Anna", email: "anna@" }).ok, false);
+  const ok = checkPtClient({ first_name: "  Anna  ", last_name: "Bianchi", phone: "+39 333 123 4567", email: "Anna@Example.it" });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.value, { first_name: "Anna", last_name: "Bianchi", phone: "+39 333 123 4567", email: "anna@example.it" });
+  assert.equal(checkPtClient({ first_name: "Anna" }).ok, true);
 });

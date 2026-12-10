@@ -2,6 +2,8 @@ import { getCurrentAuthContext, withPermission } from "../../lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
+  PROGRAM_SELECT,
+  checkPtClient,
   fromServerProgram,
   isUuid,
   toPayload,
@@ -81,13 +83,15 @@ function queryCustomersPage(
 
 async function listTrainingData() {
   const supabase = serverSupabase();
-  const [programs, customers, exercises, sessions] = await Promise.all([
-    supabase.from("training_programs").select("id, customer_id, title, description, coach_name, goal, level, is_active, starts_at, ends_at, created_at, customers(first_name,last_name)").order("created_at", { ascending: false }),
+  const [programs, customers, exercises, sessions, ptClients] = await Promise.all([
+    supabase.from("training_programs").select("id, customer_id, pt_client_id, title, description, coach_name, goal, level, is_active, starts_at, ends_at, created_at, customers(first_name,last_name), pt_clients(first_name,last_name)").order("created_at", { ascending: false }),
     fetchAllCustomers(supabase),
     supabase.from("exercises").select("id, name, muscle_group, equipment, difficulty, machine_brand, machine_name, machine_code, thumbnail_url, video_url, instructions, is_active, created_at").order("name", { ascending: true }),
     supabase.from("workout_sessions").select("id, program_id, customer_id, status, started_at, completed_at, created_at").order("created_at", { ascending: false }).limit(50),
+    // Clienti PT ancora non iscritti: quando si iscrivono vengono collegati e spariscono da qui.
+    supabase.from("pt_clients").select("id, first_name, last_name, email, phone, created_at").eq("is_active", true).is("customer_id", null).order("first_name", { ascending: true }),
   ]);
-  const firstError = programs.error || exercises.error || sessions.error;
+  const firstError = programs.error || exercises.error || sessions.error || ptClients.error;
   if (firstError) throw new Error(firstError.message);
   return {
     programs: programs.data ?? [],
@@ -95,12 +99,9 @@ async function listTrainingData() {
     customers_total: customers.length,
     exercises: exercises.data ?? [],
     sessions: sessions.data ?? [],
+    pt_clients: ptClients.data ?? [],
   };
 }
-
-const PROGRAM_SELECT =
-  "id, customer_id, title, description, coach_name, goal, level, starts_at, ends_at, customers(first_name,last_name), " +
-  "training_program_days(day_name, sort_order, training_day_exercises(exercise_id, sort_order, sets, reps, rir, rest_seconds, target_load, notes, exercise_kind, superset_with_next, exercises(name, muscle_group)))";
 
 async function loadProgram(supabase: ReturnType<typeof serverSupabase>, id: string) {
   const { data, error } = await supabase.from("training_programs").select(PROGRAM_SELECT).eq("id", id).maybeSingle();
@@ -131,12 +132,32 @@ async function searchCustomers(rawQuery: string) {
   return data ?? [];
 }
 
+// Clienti PT non iscritti: stessa ricerca per parole degli iscritti.
+async function searchPtClients(rawQuery: string) {
+  const tokens = rawQuery
+    .slice(0, 60)
+    .replace(/[%,()*\\"'`:;]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length > 0)
+    .slice(0, 3);
+  if (tokens.join("").length < 2) return [];
+  let query = serverSupabase().from("pt_clients").select("id, first_name, last_name, email, phone").eq("is_active", true).is("customer_id", null);
+  for (const token of tokens) {
+    const like = `%${token}%`;
+    query = query.or(`first_name.ilike.${like},last_name.ilike.${like},email.ilike.${like},phone.ilike.${like}`);
+  }
+  const { data, error } = await query.order("first_name", { ascending: true }).limit(10);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
 async function handleGET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
     const customerQuery = params.get("customers");
     if (customerQuery !== null) {
-      return NextResponse.json({ ok: true, customers: await searchCustomers(customerQuery) });
+      const [customers, pt_clients] = await Promise.all([searchCustomers(customerQuery), searchPtClients(customerQuery)]);
+      return NextResponse.json({ ok: true, customers, pt_clients });
     }
     if (params.get("scope") === "catalog") {
       // PostgREST taglia a 1000 righe per richiesta: si legge a pagine così il catalogo non viene troncato in silenzio.
@@ -190,6 +211,33 @@ async function handlePOST(request: NextRequest) {
       const { data, error } = await supabase.rpc("save_training_program_atomic", { payload });
       if (error) return fail(`Salvataggio non riuscito: ${error.message}`, 409);
       return NextResponse.json({ ok: true, id: data });
+    }
+    if (action === "create-pt-client") {
+      const checked = checkPtClient((body.client ?? {}) as JsonRecord);
+      if (!checked.ok) return fail(checked.error, 400);
+      const { staffName } = await getCurrentAuthContext();
+      const { first_name, last_name, phone, email } = checked.value;
+      const { data, error } = await supabase
+        .from("pt_clients")
+        .insert({ first_name, last_name: last_name || null, phone: phone || null, email: email || null, created_by: staffName })
+        .select("id, first_name, last_name")
+        .single();
+      if (error) return fail("Impossibile salvare il cliente. Riprova.", 500);
+      return NextResponse.json({ ok: true, client: data });
+    }
+    if (action === "link-pt-client") {
+      // Il cliente PT si e' iscritto: le sue schede passano all'iscritto e non compare piu' tra i PT.
+      const ptClientId = String(body.pt_client_id || "");
+      const customerId = String(body.customer_id || "");
+      if (!isUuid(ptClientId) || !isUuid(customerId)) return fail("Cliente non valido", 400);
+      const { data: customer, error: customerError } = await supabase.from("customers").select("id").eq("id", customerId).maybeSingle();
+      if (customerError) return fail("Lettura iscritto non riuscita.", 500);
+      if (!customer) return fail("Iscritto non trovato.", 404);
+      const { error: moveError } = await supabase.from("training_programs").update({ customer_id: customerId, pt_client_id: null }).eq("pt_client_id", ptClientId);
+      if (moveError) return fail("Non sono riuscito a spostare le schede. Riprova.", 500);
+      const { error: linkError } = await supabase.from("pt_clients").update({ customer_id: customerId, is_active: false }).eq("id", ptClientId);
+      if (linkError) return fail("Schede spostate, ma il collegamento non e' stato salvato. Riprova.", 500);
+      return NextResponse.json({ ok: true });
     }
     if (action === "save-exercise") {
       const payload = body.payload as JsonRecord | undefined;
