@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { withPermission } from "../../../lib/server/auth";
+import { withoutStaffEdited } from "../../../lib/training/exerciseModel";
 import { MEDIA_BUCKET, mapAtlasExercise, mediaPath } from "../../../../scripts/lib/atlasExerciseMap.mjs";
 
 // Importa la libreria esercizi di Atlas (progetto client-base-app) in BodyGate, a blocchi,
@@ -108,9 +109,20 @@ async function handlePOST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "Alcuni elementi non sono stati importati", problems }, { status: 502 });
     }
 
-    const { error: writeError } = await c.bodygate
+    // Gli esercizi che lo staff ha rinominato o corretto dalla libreria restano come sono.
+    const slugs = items.map((item) => item.record.slug as string);
+    const { data: edited, error: editedError } = await c.bodygate
       .from("exercises")
-      .upsert(items.map((item) => item.record), { onConflict: "slug" });
+      .select("slug")
+      .in("slug", slugs)
+      .eq("metadata->>staff_edited", "true");
+    if (editedError) return fail(`Lettura esercizi modificati: ${editedError.message}`);
+    const records = withoutStaffEdited(
+      items.map((item) => item.record as { slug: string }),
+      (edited ?? []).map((row) => row.slug as string),
+    );
+
+    const { error: writeError } = records.length ? await c.bodygate.from("exercises").upsert(records, { onConflict: "slug" }) : { error: null };
     if (writeError) return fail(`Scrittura esercizi: ${writeError.message}`);
 
     return NextResponse.json({
@@ -119,7 +131,7 @@ async function handlePOST(request: NextRequest) {
       next: offset + rows.length,
       copied,
       already,
-      written: items.length,
+      written: records.length,
       problems,
     });
   } catch (error) {
