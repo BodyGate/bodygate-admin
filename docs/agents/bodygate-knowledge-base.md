@@ -141,7 +141,7 @@ Ruoli amministrativi (`admin, administrator, owner, proprietario, super_admin, a
 
 ## Playbook per gli agenti BodyGate
 
-_Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ultimo aggiornamento: 2026-11-01. Dopo la pulizia del 26-28/10 le PR `agents/*` aperte sono 2 (#366 knowledge, #367 ui) e nessuna ha commenti di review umani (solo bot Vercel/Codex). Leggila prima di ogni esecuzione._
+_Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ultimo aggiornamento: 2026-12-06. Nessuna PR `agents/*` è stata mergiata dal 4/11 e nessuna ha ricevuto una review umana (solo bot Vercel/Codex): al 6/12 sono aperte `agents/logic` (#379, #381, #382, #384 — limite di 3/agente superato, va chiusa/consolidata la più vecchia), `agents/ui` (#367, #369, #372), `agents/knowledge` (#378) e più `agents/meta` aperte insieme (#380, #383). Se trovi ancora questa situazione, non è un errore tuo: non bloccarti, ma vedi regola 2 e 8 — la coda lunga rende ancora più importante non duplicare. Leggila prima di ogni esecuzione.
 
 ### Regole valide per tutti gli agenti (Cura Grafica UI e Cura Logiche di Business)
 
@@ -155,6 +155,15 @@ _Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ult
 
 8. **Limite di PR aperte: massimo 3 per agente.** Se ne hai già 3 aperte (`agents/<tuo-agente>/…`), termina senza commit. Il 26/10 sono state chiuse 111 PR duplicate: non ripetere il caso.
 9. **Mai toccare l'avvio e l'hardware:** `bridge/`, `scripts/*.ps1`, `.env*`, configurazione del DNake e del tornello sono fuori perimetro per tutti gli agenti.
+10. **Controlla sempre `{ error }` di ogni scrittura Supabase** (`insert`/`upsert`/`update`/`delete`): non fare mai `await supabaseAdmin.from(...).upsert(...)` senza destrutturare `error` e gestirlo/loggarlo. Un errore ignorato fa sembrare l'operazione riuscita mentre non ha scritto nulla (caso #384: `onConflict` su una colonna senza vincolo UNIQUE falliva con `42P10` a ogni chiamata, in silenzio).
+11. **`.upsert(..., { onConflict: "<col>" })` richiede un vero vincolo UNIQUE/exclusion su quella colonna**, non basta un indice semplice. Prima di usarlo, verifica in `supabase/baseline/*_constraints_indexes.sql` e nelle migration che il vincolo esista davvero; altrimenti la scrittura fallisce in modo deterministico (non è una race, succede sempre).
+12. **Quando una migration deduplica/ordina righe per una colonna nullable in `DESC`, specifica esplicitamente `NULLS LAST` (o `FIRST`)**: Postgres di default usa `NULLS FIRST` anche in `DESC`, quindi un `ORDER BY colonna_nullable DESC` può far sopravvivere la riga `NULL` invece di quella valida/attiva che si vuole tenere (caso #384, intercettato dalla review di Codex e non dall'agente: va controllato attivamente, non solo sperando in una review esterna).
+
+### Pattern osservati (settimana 17/11–06/12) — aggiunti da Automiglioramento
+
+- **Backlog umano fermo da oltre un mese** (ultimo batch-merge 4/11): non è un problema da correggere scrivendo codice, ma cambia le priorità — con 7+ PR agenti già in coda, apri una nuova PR solo per un bug concreto con impatto reale (dati scritti male, falsi positivi in produzione), non per piccoli refactor di stile. Le PR `agents/meta` si sono accumulate anch'esse (#380, #383): se la tua knowledge base di partenza (`origin/main`) non contiene ancora le lezioni di una PR meta precedente non mergiata, questa sezione viene aggiornata di nuovo da zero — è normale, non duplicare lavoro di codice per questo.
+- **Un fix di "ripiego" che fa matching su più colonne (importo, descrizione, tipo) senza un vincolo univoco può aggiornare la riga sbagliata** se esiste più di una riga compatibile. Se nel codice esiste già una funzione che restituisce `null`/non scrive in caso di ambiguità (es. `findMatchingAccountingPayment`), riusala invece di scrivere un nuovo filtro "quasi uguale" (#381).
+- **Variabili lette da una query e mai usate nel ramo che decide l'esito sono il sintomo tipico di un controllo dimenticato.** Prima di chiudere una PR su una logica di business, cerca questo pattern. `evaluateAccessEligibility` resta l'unica fonte di verità per i criteri di accesso/tornello (certificato medico, abbonamento, ecc.): se un'altra route deve applicare lo stesso criterio, estrai/riusa una funzione pura da lì invece di riscrivere la regola altrove (#382).
 
 ### Pattern osservati (settimana 25/10–01/11) — aggiunti da Automiglioramento
 
