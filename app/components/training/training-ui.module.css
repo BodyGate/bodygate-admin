@@ -714,7 +714,7 @@
 }
 .exFormRow {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
 }
 .exMuscleRow {
@@ -730,9 +730,6 @@
   color: var(--muted);
 }
 @media (max-width: 560px) {
-  .exFormRow {
-    grid-template-columns: 1fr;
-  }
   .exMuscleRow {
     grid-template-columns: 1fr;
     gap: 6px;
