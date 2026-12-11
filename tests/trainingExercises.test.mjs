@@ -10,6 +10,7 @@ import {
   findDuplicate,
   mergeEquipment,
   nameKey,
+  sameIdentity,
   parseSteps,
   suggestMechanics,
   withoutStaffEdited,
@@ -99,4 +100,25 @@ test("la reimportazione di Atlas salta le righe modificate dallo staff", () => {
   const records = [{ slug: "a", name: "A" }, { slug: "b", name: "B" }, { slug: "c", name: "C" }];
   assert.deepEqual(withoutStaffEdited(records, ["b"]).map((r) => r.slug), ["a", "c"]);
   assert.deepEqual(withoutStaffEdited(records, []).map((r) => r.slug), ["a", "b", "c"]);
+});
+
+test("cardio, mobilita' e pliometrici non hanno un ruolo: resta vuoto come nell'importazione di Atlas", () => {
+  const cardio = checkExercise({ ...valid, name: "Corsa leggera", category: "cardio", mechanics: "isolation", equipment: ["bodyweight"] });
+  assert.equal(cardio.ok, true);
+  assert.equal(cardio.value.mechanics, null);
+  const noRole = checkExercise({ ...valid, category: "mobility", mechanics: undefined, equipment: ["bodyweight"] });
+  assert.equal(noRole.ok, true);
+  assert.equal(noRole.value.mechanics, null);
+  // Per la forza il ruolo resta obbligatorio.
+  assert.equal(checkExercise({ ...valid, mechanics: undefined }).ok, false);
+  assert.equal(checkExercise({ ...valid, mechanics: "isolation" }).value.mechanics, "isolation");
+});
+
+test("sameIdentity: modificare le istruzioni di un omonimo gia' presente non e' un doppione", () => {
+  const current = { name: "Squat bulgaro", equipment: ["dumbbell"] };
+  assert.equal(sameIdentity("Squat bulgaro", ["dumbbell"], current), true);
+  assert.equal(sameIdentity("squat  BULGARO", ["dumbbell"], current), true);
+  assert.equal(sameIdentity("Squat bulgaro con rialzo", ["dumbbell"], current), false);
+  assert.equal(sameIdentity("Squat bulgaro", ["barbell"], current), false);
+  assert.equal(sameIdentity("Squat bulgaro", ["dumbbell"], { name: "Squat bulgaro", equipment: null }), false);
 });

@@ -261,7 +261,7 @@ function Clients() {
         {data && customers.length < total ? (
           <>
             <p className={styles.countNote}>Mostrati {customers.length} di {total}{searching ? "." : ": cerca per nome per trovare un atleta in particolare."}</p>
-            <div><BGButton variant="secondary" onClick={() => void loadMore()} disabled={moreBusy}>{moreBusy ? "Carico…" : "Mostra altri"}</BGButton></div>
+            <div><BGButton variant="secondary" onClick={() => void loadMore()} disabled={moreBusy || first.loading}>{moreBusy ? "Carico…" : "Mostra altri"}</BGButton></div>
           </>
         ) : null}
         {moreError ? <p className={styles.shareError} role="alert">{moreError}</p> : null}
@@ -354,7 +354,14 @@ function Library() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const exercises = data?.exercises;
+  // Subito dopo un salvataggio la lista mostra l'esercizio aggiornato, senza aspettare la rilettura dal server.
+  const [patch, setPatch] = useState<{ base: unknown; items: Record<string, ListExercise> }>({ base: null, items: {} });
+  const exercises = useMemo(() => {
+    const loaded = data?.exercises;
+    if (!loaded || patch.base !== data) return loaded;
+    const known = new Set(loaded.map((exercise) => exercise.id));
+    return [...loaded.map((exercise) => patch.items[exercise.id] ?? exercise), ...(Object.values(patch.items) as ListExercise[]).filter((exercise) => !known.has(exercise.id))];
+  }, [data, patch]);
   const filtered = useMemo(() => {
     const base = showArchived ? (exercises ?? []) : (exercises ?? []).filter((exercise) => exercise.is_active !== false);
     return filterCatalog(base, query, muscle) as ListExercise[];
@@ -403,8 +410,9 @@ function Library() {
             exercise={editing === "new" ? undefined : editing}
             onCancel={() => setEditing(null)}
             onSaved={(saved) => {
+              setPatch((previous) => ({ base: data, items: { ...(previous.base === data ? previous.items : {}), [saved.id]: saved as ListExercise } }));
               // Un esercizio appena creato si trova subito: la ricerca parte dal suo nome.
-              if (editing === "new") { setQuery(saved.name); setMuscle(""); }
+              if (editing === "new") { setQuery(saved.name); setMuscle(""); setShowArchived(false); }
               setEditing(null);
               reload();
             }}
@@ -461,6 +469,7 @@ function Library() {
 function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   const { data, error, reload } = useTrainingQuery<{ exercise: ExerciseRecord }>(exerciseId ? `exercise=${encodeURIComponent(exerciseId)}` : null);
   const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState<{ base: unknown; value: ExerciseRecord } | null>(null);
   if (!data) {
     if (!error) return <LoadingNote />;
     return (
@@ -470,7 +479,8 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
       </>
     );
   }
-  const exercise = data.exercise;
+  // Dopo il salvataggio si vede subito il nuovo testo, senza aspettare la rilettura.
+  const exercise = saved && saved.base === data ? saved.value : data.exercise;
   const steps = Array.isArray(exercise.instructions) ? exercise.instructions : exercise.instructions ? [exercise.instructions] : [];
   return (
     <BGSection
@@ -482,7 +492,7 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
         </>
       }
     >
-      {editing ? <ExerciseForm exercise={exercise} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} /> : null}
+      {editing ? <ExerciseForm exercise={exercise} onCancel={() => setEditing(false)} onSaved={(value) => { setSaved({ base: data, value }); setEditing(false); reload(); }} /> : null}
       <div className={styles.detailGrid}>
         {exercise.video_url ? (
           <video className={styles.detailImage} src={exercise.video_url} controls loop muted playsInline preload="metadata" aria-label={`Video dell'esercizio ${exercise.name}`} />

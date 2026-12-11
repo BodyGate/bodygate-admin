@@ -54,7 +54,8 @@ export default function ExerciseForm({
   const [name, setName] = useState(exercise?.name ?? "");
   const [category, setCategory] = useState(exercise?.category ?? "strength");
   // Finche' chi scrive non sceglie, "fondamentale / complementare" segue il nome (come nell'importazione di Atlas).
-  const [chosenMechanics, setChosenMechanics] = useState<string | null>(exercise ? (exercise.mechanics ?? "isolation") : null);
+  const [chosenMechanics, setChosenMechanics] = useState<string | null>(exercise?.mechanics ?? null);
+  const strength = category === "strength";
   const mechanics = chosenMechanics ?? suggestMechanics(name, category);
   const [difficulty, setDifficulty] = useState(exercise?.difficulty ?? "intermediate");
   const [muscles, setMuscles] = useState<string[]>(exercise?.muscle_group ?? []);
@@ -101,12 +102,14 @@ export default function ExerciseForm({
               {CATEGORY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </BGSelect>
           </label>
-          <label className={styles.ptFormField}>
-            <span className={styles.fieldLabel}>Ruolo nella scheda</span>
-            <BGSelect value={mechanics} onChange={(e) => setChosenMechanics(e.target.value)}>
-              {MECHANICS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </BGSelect>
-          </label>
+          {strength ? (
+            <label className={styles.ptFormField}>
+              <span className={styles.fieldLabel}>Ruolo nella scheda</span>
+              <BGSelect value={mechanics} onChange={(e) => setChosenMechanics(e.target.value)}>
+                {MECHANICS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </BGSelect>
+            </label>
+          ) : null}
           <label className={styles.ptFormField}>
             <span className={styles.fieldLabel}>Difficoltà</span>
             <BGSelect value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
@@ -114,7 +117,7 @@ export default function ExerciseForm({
             </BGSelect>
           </label>
         </div>
-        <p className={styles.ptFormHint}>{MECHANICS_OPTIONS.find((option) => option.value === mechanics)?.label}: {MECHANICS_OPTIONS.find((option) => option.value === mechanics)?.hint}. La bozza automatica parte dai fondamentali.</p>
+        {strength ? <p className={styles.ptFormHint}>{MECHANICS_OPTIONS.find((option) => option.value === mechanics)?.label}: {MECHANICS_OPTIONS.find((option) => option.value === mechanics)?.hint}. La bozza automatica parte dai fondamentali.</p> : null}
 
         <div className={styles.ptFormField} role="group" aria-label="Attrezzo">
           <span className={styles.fieldLabel}>Attrezzo</span>

@@ -65,7 +65,11 @@ export default function PtClientsSection({ clients: serverClients, programCounts
                 meta={client.phone || client.email || "Nessun contatto"}
                 actions={
                   <>
-                    <BGStatusBadge tone={count > 0 ? "success" : "neutral"}>{count === 1 ? "1 scheda" : `${count} schede`}</BGStatusBadge>
+                    {count > 0 ? (
+                      <BGButton variant="secondary" href={`/training/programs?owner=${client.id}`}>{count === 1 ? "1 scheda" : `${count} schede`}</BGButton>
+                    ) : (
+                      <BGStatusBadge tone="neutral">Nessuna scheda</BGStatusBadge>
+                    )}
                     <BGButton variant="secondary" href={`/training/programs/new?pt=${client.id}&name=${encodeURIComponent(nameOf(client))}`}>Nuova scheda</BGButton>
                     <BGButton variant="ghost" onClick={() => setLinkingId(linkingId === client.id ? null : client.id)}>Si è iscritto</BGButton>
                   </>

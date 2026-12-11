@@ -2,7 +2,7 @@ import { getCurrentAuthContext, withPermission } from "../../lib/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { slugify } from "../../../scripts/lib/atlasExerciseMap.mjs";
-import { checkExercise, findDuplicate, mergeEquipment } from "../../lib/training/exerciseModel";
+import { checkExercise, findDuplicate, mergeEquipment, sameIdentity } from "../../lib/training/exerciseModel";
 import {
   PROGRAM_SELECT,
   checkPtClient,
@@ -317,11 +317,14 @@ async function handlePOST(request: NextRequest) {
       const equipment = mergeEquipment(value.equipment, current?.equipment);
 
       // Stesso nome e stessi attrezzi di un altro esercizio: quasi sempre un doppio clic o un doppione involontario.
-      const escaped = value.name.replace(/[\\%_]/g, (char) => `\\${char}`);
-      const { data: same, error: sameError } = await supabase.from("exercises").select("id, name, equipment").ilike("name", escaped).limit(20);
-      if (sameError) throw new Error(sameError.message);
-      const twin = findDuplicate((same ?? []) as { id: string; name: string; equipment: string[] | null }[], value.name, equipment, id || undefined);
-      if (twin) return fail(`«${twin.name}» è già in libreria con lo stesso attrezzo. Se è una variante, cambia il nome.`, 409);
+      // Modificando un esercizio senza cambiare nome e attrezzi il controllo non serve (il catalogo ha gia' omonimi con video diversi).
+      if (creating || !current || !sameIdentity(value.name, equipment, current)) {
+        const escaped = value.name.replace(/[\\%_]/g, (char) => `\\${char}`);
+        const { data: same, error: sameError } = await supabase.from("exercises").select("id, name, equipment").ilike("name", escaped).limit(20);
+        if (sameError) throw new Error(sameError.message);
+        const twin = findDuplicate((same ?? []) as { id: string; name: string; equipment: string[] | null }[], value.name, equipment, id || undefined);
+        if (twin) return fail(`«${twin.name}» è già in libreria con lo stesso attrezzo. Se è una variante, cambia il nome.`, 409);
+      }
 
       if (creating) {
         const { data: last, error: lastError } = await supabase.from("exercises").select("display_order").order("display_order", { ascending: false }).limit(1).maybeSingle();
@@ -337,7 +340,7 @@ async function handlePOST(request: NextRequest) {
           })
           .select(EXERCISE_DETAIL_SELECT)
           .single();
-        if (error) return fail("Impossibile salvare l'esercizio. Riprova.", 500);
+        if (error) return unexpected(error, "Impossibile salvare l'esercizio. Riprova.");
         return NextResponse.json({ ok: true, exercise: data });
       }
 
@@ -352,7 +355,7 @@ async function handlePOST(request: NextRequest) {
         .eq("id", id)
         .select(EXERCISE_DETAIL_SELECT)
         .single();
-      if (error) return fail("Impossibile salvare le modifiche. Riprova.", 500);
+      if (error) return unexpected(error, "Impossibile salvare le modifiche. Riprova.");
       return NextResponse.json({ ok: true, exercise: data });
     }
     if (action === "toggle") {

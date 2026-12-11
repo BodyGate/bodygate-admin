@@ -6,7 +6,8 @@ import { MUSCLE_FILTERS, formatMuscles } from "./programModel.ts";
 export type ExerciseInput = {
   name: string;
   category: string;
-  mechanics: string;
+  /** Solo per la forza: cardio, mobilita' e pliometrici non hanno un ruolo (come nell'importazione di Atlas). */
+  mechanics: string | null;
   difficulty: string;
   muscle_group: string[];
   equipment: string[];
@@ -80,7 +81,8 @@ export function checkExercise(input: Partial<Record<keyof ExerciseInput, unknown
   const name = rawName.charAt(0).toUpperCase() + rawName.slice(1);
 
   if (!oneOf(CATEGORY_OPTIONS, input.category)) return { ok: false, error: "Scegli il tipo di esercizio." };
-  if (!oneOf(MECHANICS_OPTIONS, input.mechanics)) return { ok: false, error: "Scegli se è un esercizio fondamentale o complementare." };
+  const strength = input.category === "strength";
+  if (strength && !oneOf(MECHANICS_OPTIONS, input.mechanics)) return { ok: false, error: "Scegli se è un esercizio fondamentale o complementare." };
   if (!oneOf(DIFFICULTY_OPTIONS, input.difficulty)) return { ok: false, error: "Scegli la difficoltà." };
 
   const muscles = Array.isArray(input.muscle_group) ? input.muscle_group.filter((item): item is string => typeof item === "string") : [];
@@ -101,7 +103,7 @@ export function checkExercise(input: Partial<Record<keyof ExerciseInput, unknown
 
   return {
     ok: true,
-    value: { name, category: input.category as string, mechanics: input.mechanics as string, difficulty: input.difficulty as string, muscle_group, equipment, instructions },
+    value: { name, category: input.category as string, mechanics: strength ? (input.mechanics as string) : null, difficulty: input.difficulty as string, muscle_group, equipment, instructions },
   };
 }
 
@@ -112,6 +114,14 @@ export function mergeEquipment(selected: string[], existing: string[] | null | u
 }
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+
+/**
+ * Vero se nome e attrezzi sono rimasti gli stessi. Il catalogo ha gia' esercizi con lo stesso nome e gli stessi
+ * attrezzi ma video diversi: modificarne uno senza cambiarne l'identita' (per esempio le istruzioni) non va bloccato.
+ */
+export function sameIdentity(name: string, equipment: string[], current: { name: string; equipment?: string[] | null }) {
+  return nameKey(name) === nameKey(current.name) && sameSet(equipment, current.equipment ?? []);
+}
 
 /** Vero se tra gli esercizi indicati ce n'è già uno con lo stesso nome e gli stessi attrezzi (escluso `ignoreId`). */
 export function findDuplicate(
