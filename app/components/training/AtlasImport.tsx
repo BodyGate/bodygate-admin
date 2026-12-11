@@ -70,17 +70,11 @@ export default function AtlasImport({ onDone }: { onDone: () => void }) {
     }
   };
 
-  if (phase === "loading" || !status) return phase === "error" ? <BGCard><p className={styles.countNote}>Importazione da Atlas non disponibile: {message}</p></BGCard> : null;
-  if (!status.configured) {
-    return (
-      <BGCard>
-        <p className={styles.countNote}>
-          Per importare la libreria di Atlas aggiungi su Vercel le variabili <strong>ATLAS_SUPABASE_URL</strong> e <strong>ATLAS_SERVICE_ROLE_KEY</strong> del progetto client-base-app, poi ricarica la pagina.
-        </p>
-      </BGCard>
-    );
-  }
-  const complete = status.imported >= status.total && status.total > 0;
+  // Strumento di manutenzione per gli amministratori: gli istruttori non devono vedere ne' errori tecnici ne' avvisi.
+  // Compare solo quando c'e' davvero qualcosa da importare; altrimenti la libreria e' a posto e non mostra nulla.
+  if (!status || !status.configured) return null;
+  const complete = status.imported >= status.total;
+  if (complete && phase !== "running" && phase !== "error") return null;
   return (
     <BGCard>
       <div className={styles.toolbar}>
@@ -90,8 +84,8 @@ export default function AtlasImport({ onDone }: { onDone: () => void }) {
           {phase === "running" ? <p className={styles.countNote}>Importazione in corso: {progress} di {status.total}. Non chiudere la pagina.</p> : null}
           {phase === "error" ? <p className={styles.countNote} role="alert">{message} Puoi riprovare: riparte senza creare doppioni.</p> : null}
         </div>
-        <BGButton variant={complete ? "secondary" : "primary"} disabled={phase === "running"} onClick={run}>
-          {phase === "running" ? "Importazione…" : complete ? "Ricontrolla" : "Importa da Atlas"}
+        <BGButton disabled={phase === "running"} onClick={run}>
+          {phase === "running" ? "Importazione…" : "Importa da Atlas"}
         </BGButton>
       </div>
     </BGCard>

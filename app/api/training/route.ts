@@ -30,6 +30,12 @@ function fail(message: string, status = 500) {
   return NextResponse.json({ ok: false, error: message }, { status });
 }
 
+// Gli errori imprevisti (database, rete) si registrano sul server: chi usa l'app legge solo una frase chiara, mai il testo tecnico.
+function unexpected(error: unknown, userMessage: string) {
+  console.error("[training]", error);
+  return fail(userMessage, 500);
+}
+
 type Db = ReturnType<typeof serverSupabase>;
 
 // PostgREST taglia a 1000 righe per richiesta, qualunque .limit() chieda il client: gli elenchi grandi (catalogo
@@ -240,7 +246,7 @@ async function handleGET(request: NextRequest) {
     if (view === "sessions") return NextResponse.json({ ok: true, data: { sessions: await sessionsData(supabase) } });
     return fail("Richiesta Training non valida", 400);
   } catch (error) {
-    return fail(error instanceof Error ? error.message : "Errore lettura Training");
+    return unexpected(error, "Non sono riuscito a caricare i dati. Riprova tra qualche istante.");
   }
 }
 
@@ -251,7 +257,7 @@ async function handlePOST(request: NextRequest) {
     const action = String(body.action || "");
     if (action === "create-program") {
       const { data, error } = await supabase.rpc("create_training_program_atomic", { payload: body.payload });
-      if (error) return fail(`RPC atomica create_training_program_atomic non disponibile o fallita: ${error.message}`, 409);
+      if (error) return unexpected(error, "Impossibile creare la scheda. Riprova.");
       return NextResponse.json({ ok: true, data });
     }
     if (action === "save-program") {
@@ -262,7 +268,7 @@ async function handlePOST(request: NextRequest) {
       const payload = toPayload(program);
       if (!payload.coach_name) payload.coach_name = (await getCurrentAuthContext()).staffName;
       const { data, error } = await supabase.rpc("save_training_program_atomic", { payload });
-      if (error) return fail(`Salvataggio non riuscito: ${error.message}`, 409);
+      if (error) return unexpected(error, "Non sono riuscito a salvare la scheda. Riprova: se continua, avvisa l'amministratore.");
       return NextResponse.json({ ok: true, id: data });
     }
     if (action === "create-pt-client") {
@@ -353,12 +359,12 @@ async function handlePOST(request: NextRequest) {
       const table = String(body.table || "");
       if (!["training_programs", "exercises"].includes(table)) return fail("Tabella non consentita", 400);
       const { error } = await supabase.from(table).update({ is_active: Boolean(body.is_active) }).eq("id", String(body.id || ""));
-      if (error) return fail(error.message, 400);
+      if (error) return unexpected(error, "Operazione non riuscita. Riprova tra qualche istante.");
       return NextResponse.json({ ok: true });
     }
     return fail("Azione training non supportata", 400);
   } catch (error) {
-    return fail(error instanceof Error ? error.message : "Errore mutazione Training");
+    return unexpected(error, "Operazione non riuscita. Riprova tra qualche istante.");
   }
 }
 
