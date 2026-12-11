@@ -15,6 +15,8 @@ import {
   BGTextarea,
 } from "@/components/bodygate-ui";
 import { alternativesFor } from "../../lib/training/draftGenerator";
+import { DIFFICULTY_LABELS } from "../../lib/training/exerciseModel";
+import { loadCatalog } from "../../lib/training/trainingApi";
 import {
   EXERCISE_KINDS,
   LEVELS,
@@ -284,8 +286,6 @@ function DayCard({
   );
 }
 
-const DIFFICULTY_LABELS: Record<string, string> = { beginner: "Principiante", intermediate: "Intermedio", advanced: "Avanzato", elite: "Élite" };
-
 function Catalog({
   catalog,
   program,
@@ -377,13 +377,13 @@ export default function ProgramBuilder({ programId, customerId, customerName, pt
   const [snapshot, setSnapshot] = useState("");
 
   // Carica catalogo e scheda senza toccare lo stato: così può essere usata sia da un effetto sia da un pulsante.
-  const fetchInitial = useCallback(async () => {
+  const fetchInitial = useCallback(async (forceCatalog = false) => {
     const [catalogResult, programResult, templateResult] = await Promise.all([
-      api<{ exercises: CatalogExercise[]; staff_name?: string }>("/api/training?scope=catalog"),
+      // Il catalogo e' in cache tra una scheda e l'altra; "Riprova" lo rilegge davvero.
+      loadCatalog(forceCatalog).then((catalog) => ({ ...catalog, ok: true as const, error: undefined })),
       isNew ? Promise.resolve(null) : api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(programId)}`),
       isNew && fromId ? api<{ program: BuilderProgram }>(`/api/training?program=${encodeURIComponent(fromId)}`) : Promise.resolve(null),
     ]);
-    if (!catalogResult.ok) throw new Error(catalogResult.error || "Catalogo esercizi non disponibile");
     if (programResult && !programResult.ok) throw new Error(programResult.error || "Scheda non trovata");
     if (templateResult && !templateResult.ok) throw new Error(templateResult.error || "Scheda modello non trovata");
 
@@ -411,9 +411,9 @@ export default function ProgramBuilder({ programId, customerId, customerName, pt
     setSnapshot(snapshotOf(result.program));
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceCatalog = false) => {
     try {
-      applyInitial(await fetchInitial());
+      applyInitial(await fetchInitial(forceCatalog));
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Caricamento non riuscito");
     }
@@ -503,7 +503,7 @@ export default function ProgramBuilder({ programId, customerId, customerName, pt
     return (
       <div className={styles.stack}>
         <BGPageHeader eyebrow="Training · Schede" title="Scheda non disponibile" subtitle={loadError} actions={<BGButton href="/training/programs" variant="secondary">Torna alle schede</BGButton>} />
-        <BGButton onClick={() => void load()}>Riprova</BGButton>
+        <BGButton onClick={() => void load(true)}>Riprova</BGButton>
       </div>
     );
   }
