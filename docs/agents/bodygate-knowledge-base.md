@@ -141,7 +141,9 @@ Ruoli amministrativi (`admin, administrator, owner, proprietario, super_admin, a
 
 ## Playbook per gli agenti BodyGate
 
-_Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ultimo aggiornamento: 2026-11-01. Dopo la pulizia del 26-28/10 le PR `agents/*` aperte sono 2 (#366 knowledge, #367 ui) e nessuna ha commenti di review umani (solo bot Vercel/Codex). Leggila prima di ogni esecuzione._
+_Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ultimo aggiornamento: 2026-12-13. Leggila prima di ogni esecuzione._
+
+_**Stato backlog al 13/12**: nessuna PR `agents/*` mergiata dal 4/11 (oltre 5 settimane) e nessun commento di review umano su nessuna PR `agents/*` in tutto questo periodo (solo bot Vercel/Codex). Aperte: `agents/ui` #367/#369/#372 (la più vecchia da 40 giorni), `agents/logic` #379/#381/#382/#384 (**4, sopra il limite di 3 della regola 8**), `agents/knowledge` #378. Questa settimana (6/12–13/12) **nessuna nuova PR** `agents/ui`/`agents/logic`/`agents/knowledge`: probabile effetto combinato di "coda piena → termina senza commit" (comportamento corretto) e di una possibile pausa dei run stessi — non verificabile da qui. Questa sezione sostituisce i contenuti (non ancora mergiati) di #380, #383, #385 e #386: nessuna regola nuova lì proposta va riproposta da capo, è già integrata qui sotto._
 
 ### Regole valide per tutti gli agenti (Cura Grafica UI e Cura Logiche di Business)
 
@@ -153,7 +155,7 @@ _Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ult
 6. Prima di aprire la PR esegui `npm run typecheck`, `npm run lint:baseline` e `npm test` e riporta l'esito nella descrizione.
 7. Indica cosa è stato verificato e cosa no (es. "non testato a runtime"). Non presentare come certo un fix non verificato.
 
-8. **Limite di PR aperte: massimo 3 per agente.** Se ne hai già 3 aperte (`agents/<tuo-agente>/…`), termina senza commit. Il 26/10 sono state chiuse 111 PR duplicate: non ripetere il caso.
+8. **Limite di PR aperte: massimo 3 per agente.** Ricontrolla il conteggio con una query fresca (`state=open`, prefisso `agents/<tuo-agente>/`) **appena prima di aprire la PR**, non solo a inizio sessione: il 22/11 `agents/logic` ha comunque superato il limite (4 aperte, #379/#381/#382/#384), probabilmente per un conteggio fatto troppo presto o non ripetuto. Se sei già al limite, termina senza commit anche se hai già fatto l'analisi: è l'esito atteso quando il collo di bottiglia è la revisione umana, non il lavoro dell'agente.
 9. **Mai toccare l'avvio e l'hardware:** `bridge/`, `scripts/*.ps1`, `.env*`, configurazione del DNake e del tornello sono fuori perimetro per tutti gli agenti.
 
 ### Pattern osservati (settimana 25/10–01/11) — aggiunti da Automiglioramento
@@ -162,6 +164,7 @@ _Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ult
 - **I cambiamenti davvero mergiati vengono dall'umano** (accessi, pass mobile, bridge, incassi) e toccano spesso gli stessi file di UI/logica: prima di una migrazione UI su una schermata, guarda `git log origin/main -- <file>` degli ultimi 7 giorni per non entrare in conflitto.
 - **Esito atteso di un run senza lavoro nuovo = nessuna PR.** Il 28/10 sono stati chiusi decine di duplicati; con il limite di 3 PR/agente (regola 8) e una PR aperta per schermata, la maggior parte dei run dovrebbe terminare senza commit.
 - **Dopo ogni migrazione a `BGStack`/`BGListRow` verifica il layout su telefono** (#357/#358 hanno dovuto sistemare spaziature e overflow di bodygate-ui): niente `style={{}}` per compensare, correggi la primitiva se serve.
+- **"Controlla le PR aperte" vale per tutto il file/area target, non solo per il prefisso del tuo branch.** #349/#350 (`agents/knowledge/*`) sono state chiuse perché sovrapposte a #356, mergiata da un branch `claude/*` diverso. Prima di scrivere, cerca anche PR non-`agents/*` che toccano lo stesso file.
 
 ### Cura Grafica UI
 
@@ -177,3 +180,7 @@ _Sezione a cura dell'agente "Automiglioramento" (aggiornamento settimanale). Ult
 - Fuso orario: **decisione presa** (28/10/2026, PR #352): la data di business è il giorno `Europe/Rome`, via `app/lib/server/businessDate.ts` (`businessTodayISO()`, `businessDayStartISO()`). Non usare `new Date().toISOString().slice(0,10)` né UTC per validità/scadenze; se trovi confronti di data ancora in UTC, usa quelle utility (una PR per area, con test in `tests/businessDate.test.mjs`).
 - Rispetta l'ordine di controllo del tornello (vedi sezione Permessi): non riordinarlo senza aggiornare i test.
 - Dubbio non certo = nota nella PR, mai fix indovinato.
+- **Controlla sempre `{ error }` su ogni scrittura Supabase, in particolare `upsert`.** In #384 un `upsert(..., { onConflict: "badge_code" })` falliva ad ogni chiamata con `42P10` perché la colonna non aveva un vincolo UNIQUE/exclusion reale (solo un indice non-unique) — l'errore non era controllato, quindi la risposta dichiarava successo mentre `customer_badges` restava vuota (audit badge con falsi positivi). Prima di usare `onConflict: "<colonna>"`, verifica in `supabase/baseline/` e nelle migration che esista davvero un vincolo UNIQUE su quella colonna; se manca, la migration che lo aggiunge è parte necessaria del fix, non opzionale.
+- **Ordina sempre con `NULLS LAST`/`NULLS FIRST` esplicito quando un `ORDER BY ... DESC/ASC` sceglie quale riga duplicata tenere o scartare.** Postgres usa `NULLS FIRST` di default per `DESC` (e `NULLS LAST` per `ASC`): un dedupe su una colonna nullable (es. flag `is_active`) che si affida all'ordinamento implicito rischia di tenere la riga `NULL` invece di quella valida/attiva (#384, corretto da Codex in review).
+- **Il fallback "trova la riga giusta per un `UPDATE`" deve garantire un target univoco**, non un filtro multi-colonna euristico: riusa helper esistenti come `findMatchingAccountingPayment` invece di scrivere un nuovo filtro ad-hoc (#381) — un match ambiguo su `payments` può sovrascrivere una riga contabile non correlata.
+- **Se leggi un campo per una decisione di idoneità/attivazione ma non lo usi nel controllo, è un sintomo che manca un controllo**, non un dettaglio da ignorare: in #382 l'attivazione cliente post-OTP leggeva il certificato medico ma non lo verificava. Per decisioni di idoneità/attivazione riusa la funzione centrale esistente (`evaluateAccessEligibility`) invece di re-implementare un sottoinsieme dei controlli.
